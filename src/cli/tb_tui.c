@@ -649,6 +649,7 @@ static void tui_write_choice_head(const char* question) {
 	tui_sgr(color, FP_SGR_RESET);
 	tui_wstr(" " FP_SGR_YES "Yes" FP_SGR_RESET "/" FP_SGR_NO "no"
 		 FP_SGR_RESET "/" FP_SGR_DIM "info" FP_SGR_RESET " ");
+	tui_wch('\n');
 	fp_out_unlock();
 }
 
@@ -658,9 +659,9 @@ static size_t tui_choice_head_cols(const char* question) {
 
 static void tui_settle_choice(const char* question, const char* answer) {
 	size_t cols = fp_term_cols();
-	size_t up = (cols > 0 && tui_choice_head_cols(question) > 0)
-			    ? (tui_choice_head_cols(question) - 1) / cols
-			    : 0;
+	size_t up = 1 + (cols > 0 && tui_choice_head_cols(question) > 0
+				 ? (tui_choice_head_cols(question) - 1) / cols
+				 : 0);
 
 	fp_out_lock();
 	if (up > 0) tui_cuu(up);
@@ -692,6 +693,12 @@ fp_confirm_choice_t fp_prompt_confirm_choice(const char* question, bool dflt,
 
 	if (!tui_raw_begin(&raw)) return dflt ? FP_CONFIRM_YES : FP_CONFIRM_NO;
 	for (;;) {
+		size_t row = 0;
+		char seq[32];
+
+		// Remember the row before the prompt.  DECSC/DECRC cannot be
+		// used here: the pager saves its own cursor position.
+		(void)fp_cursor_row(&row);
 		tui_write_choice_head(question);
 		for (;;) {
 			if (tui_read_key(&k) != 0) {
@@ -701,15 +708,13 @@ fp_confirm_choice_t fp_prompt_confirm_choice(const char* question, bool dflt,
 			if (k.kind == TUI_K_CHAR && (k.c == 'i' || k.c == 'I')) {
 				tui_settle_choice(question, "Info");
 				tui_raw_leave(&raw);
-				fp_out_lock();
-				tui_wstr(FP_SAVE_CURSOR);
-				fp_out_unlock();
 				if (on_info != NULL) on_info(ctx);
-				// One prompt only: restore to its line, clear what
-				// the menu and pager drew, then draw it again.
 				fp_out_lock();
-				tui_wstr(FP_RESTORE_CURSOR FP_CR FP_EL_LINE
-					 FP_ED_DOWN);
+				if (row > 0) {
+					snprintf(seq, sizeof(seq), FP_CUP, row);
+					tui_wstr(seq);
+				}
+				tui_wstr(FP_CR FP_EL_LINE FP_ED_DOWN);
 				fp_out_unlock();
 				if (!tui_raw_begin(&raw))
 					return dflt ? FP_CONFIRM_YES

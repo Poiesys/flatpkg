@@ -47,6 +47,16 @@ grep -q 'fp_pager' "$T/client.c" ||
 	bug "info does not page the app's details"
 grep -q 'FP_ED_DOWN' "$T/choice.inc" ||
 	bug "the prompt does not clear below its own line after info"
+grep -q "size_t up = 1 +" "$T/tui.c" ||
+	bug "the settled answer is not written back on the prompt row"
+grep -q 'tui_settle_choice(question, "Info")' "$T/choice.inc" ||
+	bug "info does not replace the options with the chosen word"
+grep -q 'break;' "$T/choice.inc" ||
+	bug "info does not return to the prompt"
+grep -q 'fp_cursor_row(&row)' "$T/choice.inc" ||
+	bug "the prompt does not record its cursor row"
+grep -q 'FP_CUP' "$T/choice.inc" ||
+	bug "info does not return to the recorded prompt row"
 grep -q 'FP_SGR_YES' "$T/tui.c" ||
 	bug "the chosen answer is not coloured"
 grep -q 'if (n == 1)' "$T/tui.c" ||
