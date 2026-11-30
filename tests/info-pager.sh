@@ -33,6 +33,10 @@ grep -q '"/usr/bin/less"' "$T/pager.inc" ||
 	bug "the pager is not the user's native pager"
 ! grep -q '"-F"' "$T/pager.inc" ||
 	bug "the pager exits before showing the page"
+grep -q 'FP_ALT_SCREEN_ON' "$T/pager.inc" ||
+	bug "the pager does not open a secondary buffer"
+grep -q 'FP_ALT_SCREEN_OFF' "$T/pager.inc" ||
+	bug "the pager does not restore the main screen"
 grep -q 'mkstemp' "$T/pager.inc" ||
 	bug "the pager has no file to page"
 grep -q 'typed_show_info' "$T/confirm.inc" ||

@@ -731,6 +731,9 @@ void fp_pager(const char* const* lines, size_t n) {
 	int fd = mkstemp(path);
 
 	if (fd < 0) return;
+	fp_out_lock();
+	tui_wstr(FP_ALT_SCREEN_ON);
+	fp_out_unlock();
 	for (size_t i = 0; i < n; i++) {
 		const char* line = lines[i] ? lines[i] : "";
 
@@ -743,6 +746,9 @@ void fp_pager(const char* const* lines, size_t n) {
 
 		(void)run_program(argv, -1, STDOUT_FILENO, STDERR_FILENO);
 	}
+	fp_out_lock();
+	tui_wstr(FP_ALT_SCREEN_OFF);
+	fp_out_unlock();
 	unlink(path);
 }
 

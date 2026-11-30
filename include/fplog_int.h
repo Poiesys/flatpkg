@@ -89,6 +89,8 @@ static inline size_t fp_msg_avail(size_t cols) {
 #define FP_RESTORE_CURSOR FP_ESC "8"
 #define FP_ALT_SCREEN_ON FP_CSI "?1049h"
 #define FP_ALT_SCREEN_OFF FP_CSI "?1049l"
+#define FP_ALT_SCREEN_ON FP_CSI "?1049h"
+#define FP_ALT_SCREEN_OFF FP_CSI "?1049l"
 
 typedef struct {
 	size_t cols;
