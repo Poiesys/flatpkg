@@ -757,6 +757,9 @@ int ostree_plan_upgrade(unsigned flags, const char* const* refs,
 // Metadata fetched by the daemon for this plan, keyed by full ref.
 void ostree_plan_meta_reset(void);
 int ostree_plan_meta_add(const char* ref, const char* metadata);
+// Metadata prefetched for a plan row, for the confirmation's info view.
+const char* ostree_plan_meta_get(const char* ref);
+const char* ostree_plan_meta_find(const char* id);
 
 // An "overall" bar pinned under the log lines; transactions nest, and only the
 // outermost draws anything.

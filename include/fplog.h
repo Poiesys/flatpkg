@@ -129,6 +129,19 @@ void fp_out_raw(const char* s, size_t n);
 void fp_err_raw(const char* s, size_t n);
 
 bool fp_prompt_confirm_default(const char* question, bool dflt);
+typedef enum {
+	FP_CONFIRM_YES = 0,
+	FP_CONFIRM_NO = 1,
+	FP_CONFIRM_INFO = 2,
+} fp_confirm_choice_t;
+// A confirmation with a third "info" key, for reviewing the pending work.
+// on_info runs with the terminal out of raw mode; the prompt clears the screen
+// below its own line and asks again when it returns.
+fp_confirm_choice_t fp_prompt_confirm_choice(const char* question, bool dflt,
+					     void (*on_info)(void* ctx),
+					     void* ctx);
+// Show preformatted lines in a full-screen page; q or Esc returns.
+void fp_pager(const char* const* lines, size_t n);
 int fp_prompt_menu(const char* title, const char* const* items, size_t n);
 
 typedef enum {

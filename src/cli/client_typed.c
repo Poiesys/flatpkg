@@ -11,6 +11,8 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <fts.h>
+#include <stdarg.h>
 #include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -736,6 +738,278 @@ static bool typed_apply_from_plan(typed_ctx_t* c, const char* what) {
 	return true;
 }
 
+static void info_line(char*** lines, size_t* n, const char* fmt, ...) {
+	char buf[FP_MAX_MSG];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	*lines = realloc(*lines, (*n + 1) * sizeof(**lines));
+	if (*lines == NULL) {
+		fpkg_errorf("out of memory");
+		exit(1);
+	}
+	(*lines)[(*n)++] = xstrdup(buf);
+}
+
+static uint64_t info_dir_size(const char* path) {
+	char* paths[2] = {(char*)path, NULL};
+	FTS* ft = fts_open(paths, FTS_PHYSICAL | FTS_XDEV, NULL);
+	FTSENT* e;
+	uint64_t total = 0;
+
+	if (ft == NULL) return 0;
+	while ((e = fts_read(ft)) != NULL)
+		if (e->fts_info != FTS_D && e->fts_statp != NULL)
+			total += (uint64_t)e->fts_statp->st_size;
+	fts_close(ft);
+	return total;
+}
+
+// Lines for one app in the pending plan.  An app not deployed yet has only
+// the ref and its remote; the rest comes from its installed metadata.
+static void info_kv(char*** lines, size_t* n, const char* key,
+		    const char* value) {
+	info_line(lines, n, FP_SGR_DIM "%-16s" FP_SGR_RESET " %s", key,
+		  value != NULL && *value != '\0' ? value : "-");
+}
+
+static void info_raw_metadata(char*** lines, size_t* n, const char* text) {
+	info_line(lines, n, "");
+	info_line(lines, n, FP_SGR_BOLD "Metadata" FP_SGR_RESET);
+	for (const char* p = text; *p != '\0';) {
+		const char* end = strchr(p, '\n');
+		char buf[FP_MAX_MSG];
+		size_t len;
+
+		if (end == NULL) end = p + strlen(p);
+		len = (size_t)(end - p);
+		if (len >= sizeof(buf) - 1) len = sizeof(buf) - 2;
+		memcpy(buf, p, len);
+		buf[len] = '\0';
+		{
+			char* eq = strchr(buf, '=');
+
+			if (eq != NULL) {
+				*eq = '\0';
+				info_kv(lines, n, buf, eq + 1);
+			} else {
+				info_line(lines, n, "%s", buf);
+			}
+		}
+		p = *end == '\n' ? end + 1 : end;
+	}
+}
+
+// Lines for one app in the pending plan.  An app not deployed yet has only
+// the prefetched metadata; the rest comes from its installed metadata.
+static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
+			   size_t* n) {
+	sandbox_t sb;
+	fp_metadata_t meta;
+	const char* remote = "-";
+
+	for (size_t i = 0; i < c->plan.cs.count; i++) {
+		flatpkg_change_t* row = &c->plan.cs.items[i];
+
+		if (row->remote != NULL && strstr(row->ref, id) != NULL)
+			remote = row->remote;
+	}
+	info_line(lines, n, FP_SGR_BOLD "%-16s %s" FP_SGR_RESET,
+		  "Field", "Value");
+	info_line(lines, n, "---------------- --------------------------------");
+	info_kv(lines, n, "App", id);
+	info_kv(lines, n, "Remote", remote);
+
+	if (store_resolve(id, &sb, &meta) != 0) {
+		const char* text = NULL;
+		const char* ref = NULL;
+		fp_spin_t sp = fp_spin_init("ostree", "",
+					    "fetching metadata...");
+
+		for (size_t i = 0; i < c->plan.cs.count; i++) {
+			if (strstr(c->plan.cs.items[i].ref, id) != NULL) {
+				ref = c->plan.cs.items[i].ref;
+				break;
+			}
+		}
+		fp_spin_tick(&sp);
+		if (ref != NULL && prefetch_meta(c->fd, &ref, 1) == 0) {
+			fp_spin_finishf(&sp, 1, "fetched metadata");
+			text = ostree_plan_meta_find(id);
+		} else {
+			fp_spin_finishf(&sp, 0, "could not fetch metadata");
+		}
+		info_kv(lines, n, "Installed size", "not installed yet");
+		if (text != NULL) {
+			bool parsed = overrides_from_text(text, "", &meta) == 0;
+
+			if (parsed) {
+				info_kv(lines, n, "Version", meta.version);
+				info_kv(lines, n, "Runtime", meta.runtime_ref);
+				info_kv(lines, n, "SDK", meta.sdk_ref);
+				fp_metadata_free(&meta);
+			}
+			info_raw_metadata(lines, n, text);
+		} else {
+			info_kv(lines, n, "Metadata status", "unavailable");
+		}
+		return;
+	}
+	overrides_apply(&meta, sb.app_id);
+
+	char arch[64], branch[64];
+	char tmp[PATH_MAX];
+	snprintf(tmp, sizeof(tmp), "%s", sb.app_files_dir);
+	char* slash = strrchr(tmp, '/');
+	if (slash != NULL) *slash = '\0';
+	slash = strrchr(tmp, '/');
+	snprintf(branch, sizeof(branch), "%s", slash ? slash + 1 : "-");
+	if (slash) *slash = '\0';
+	slash = strrchr(tmp, '/');
+	snprintf(arch, sizeof(arch), "%s", slash ? slash + 1 : "-");
+	{
+		char ref[512];
+
+		snprintf(ref, sizeof(ref), "app/%s/%s/%s", sb.app_id, arch,
+			 branch);
+		info_kv(lines, n, "Ref", ref);
+	}
+	info_kv(lines, n, "Version", meta.version);
+	info_kv(lines, n, "Runtime", meta.runtime_ref);
+	info_kv(lines, n, "SDK", meta.sdk_ref);
+	{
+		char origin[256] = "", opath[PATH_MAX];
+		FILE* f;
+
+		snprintf(opath, sizeof(opath), "%s/../.origin", tmp);
+		f = fopen(opath, "r");
+		if (f != NULL) {
+			if (fgets(origin, sizeof(origin), f) == NULL)
+				origin[0] = '\0';
+			fclose(f);
+		}
+		trim(origin);
+		info_kv(lines, n, "Origin", origin[0] ? origin : remote);
+	}
+	{
+		char size[64];
+
+		snprintf(size, sizeof(size), "%.1f MiB",
+			 (double)info_dir_size(sb.app_files_dir) / 1048576.0);
+		info_kv(lines, n, "Installed size", size);
+	}
+	info_line(lines, n, "");
+	info_line(lines, n, FP_SGR_BOLD "Permissions" FP_SGR_RESET);
+	info_line(lines, n, "---------------- --------------------------------");
+	{
+		char* text = overrides_to_text(&meta);
+		char* save = NULL, *ln;
+
+		if (text != NULL) {
+			for (ln = strtok_r(text, "\n", &save); ln;
+			     ln = strtok_r(NULL, "\n", &save)) {
+				char* eq = strchr(ln, '=');
+
+				if (eq != NULL) {
+					*eq = '\0';
+					info_kv(lines, n, ln, eq + 1);
+				} else {
+					info_line(lines, n, "%s", ln);
+				}
+			}
+			free(text);
+		}
+	}
+	info_line(lines, n, "");
+	info_line(lines, n, FP_SGR_BOLD "Metadata" FP_SGR_RESET);
+	info_line(lines, n, "---------------- --------------------------------");
+	{
+		char mpath[PATH_MAX];
+		FILE* f;
+
+		snprintf(mpath, sizeof(mpath), "%s/metadata", tmp);
+		f = fopen(mpath, "r");
+		if (f != NULL) {
+			char buf[FP_MAX_MSG];
+			while (fgets(buf, sizeof(buf), f) != NULL) {
+				size_t len = strlen(buf);
+				char* eq;
+
+				while (len > 0 && (buf[len - 1] == '\n' ||
+						   buf[len - 1] == '\r'))
+					buf[--len] = '\0';
+				eq = strchr(buf, '=');
+				if (eq != NULL) {
+					*eq = '\0';
+					info_kv(lines, n, buf, eq + 1);
+				} else {
+					info_line(lines, n, "%s", buf);
+				}
+			}
+			fclose(f);
+		}
+	}
+	fp_metadata_free(&meta);
+	free(sb.app_id);
+	free(sb.app_files_dir);
+	free(sb.runtime_dir);
+}
+
+static void typed_show_info(void* ctx) {
+	typed_ctx_t* c = ctx;
+	char** apps = NULL;
+	size_t napps = 0;
+
+	for (size_t i = 0; i < c->plan.cs.count; i++) {
+		flatpkg_change_t* row = &c->plan.cs.items[i];
+		fpkg_ref_t r;
+		bool seen = false;
+
+		// KEEP rows are not in the changes table either.
+		if (row->type == FP_CHANGE_KEEP) continue;
+		if (ref_parse(row->ref, &r) != 0) continue;
+		if (r.id != NULL && strchr(r.id, '.') != NULL) {
+			for (size_t k = 0; k < napps; k++)
+				if (strcmp(apps[k], r.id) == 0) seen = true;
+			if (!seen) {
+				apps = realloc(apps, (napps + 1) * sizeof(*apps));
+				if (apps == NULL) {
+					fpkg_errorf("out of memory");
+					exit(1);
+				}
+				apps[napps++] = xstrdup(r.id);
+			}
+		}
+		ref_free(&r);
+	}
+	if (napps > 0) {
+		int pick = fp_prompt_menu("which app to see?",
+					  (const char* const*)apps, napps);
+
+		if (pick >= 0) {
+			char** lines = NULL;
+			size_t nlines = 0;
+
+			typed_app_info(c, apps[pick], &lines, &nlines);
+			fp_pager((const char* const*)lines, nlines);
+			for (size_t i = 0; i < nlines; i++) free(lines[i]);
+			free(lines);
+		}
+	}
+	for (size_t i = 0; i < napps; i++) free(apps[i]);
+	free(apps);
+}
+
+static int typed_confirm(typed_ctx_t* c) {
+	fp_confirm_choice_t choice =
+		fp_prompt_confirm_choice("Apply changes?", true,
+					 typed_show_info, c);
+
+	return choice == FP_CONFIRM_YES ? 0 : 1;
+}
+
 static bool typed_plan_install(typed_ctx_t* c, int* status) {
 	flatpkg_dep_kind_t kinds[FP_APPLY_MAX];
 	const char* commits[FP_APPLY_MAX];
@@ -796,7 +1070,7 @@ static bool typed_plan_install(typed_ctx_t* c, int* status) {
 		*status = 0;
 		return false;
 	}
-	if (!c->req.assume_yes && confirm_proceed(0) != 0) {
+	if (!c->req.assume_yes && typed_confirm(c) != 0) {
 		fpkg_errorf("aborted");
 		ostree_plan_meta_reset();
 		*status = 1;
@@ -823,7 +1097,7 @@ static bool typed_plan_remove(typed_ctx_t* c, int* status) {
 		*status = c->plan.absent && !c->plan.had_work ? 1 : 0;
 		return false;
 	}
-	if (!c->req.assume_yes && confirm_proceed(0) != 0) {
+	if (!c->req.assume_yes && typed_confirm(c) != 0) {
 		fpkg_errorf("aborted");
 		*status = 1;
 		return false;
@@ -856,7 +1130,7 @@ static bool typed_plan_upgrade(typed_ctx_t* c, int* status) {
 		*status = 0;
 		return false;
 	}
-	if (!c->req.assume_yes && confirm_proceed(0) != 0) {
+	if (!c->req.assume_yes && typed_confirm(c) != 0) {
 		fpkg_errorf("aborted");
 		*status = 1;
 		return false;

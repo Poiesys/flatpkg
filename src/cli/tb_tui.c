@@ -341,7 +341,13 @@ static int tui_run_menu(const char* title, const char* const* items, size_t n) {
 	size_t sel = 0;
 	int rc;
 
-	if (n == 0 || items == NULL || !tui_raw_begin(&raw)) return -1;
+	if (n == 0 || items == NULL) return -1;
+	if (n == 1) {
+		fp_logf("menu", "", FP_LEVEL_OKAY, "%s%s",
+			get_string("Chose: "), items[0]);
+		return 0;
+	}
+	if (!tui_raw_begin(&raw)) return -1;
 
 	tui_title_line(title);
 	tui_draw_menu(items, n, sel, false);
@@ -631,6 +637,114 @@ static const char* tui_str0(const char* s) { return s ? s : ""; }
 
 bool fp_prompt_confirm_default(const char* question, bool dflt) {
 	return tui_confirm_default(tui_str0(get_string(question)), dflt);
+}
+
+static void tui_write_choice_head(const char* question) {
+	bool color = fp_get_color();
+
+	fp_out_lock();
+	tui_wstr(FP_CR_ED_DOWN);
+	tui_sgr(color, FP_SGR_BOLD);
+	tui_wstr(question);
+	tui_sgr(color, FP_SGR_RESET);
+	tui_wstr(" " FP_SGR_YES "Yes" FP_SGR_RESET "/" FP_SGR_NO "no"
+		 FP_SGR_RESET "/" FP_SGR_DIM "info" FP_SGR_RESET " ");
+	tui_wch('\n');
+	fp_out_unlock();
+}
+
+static size_t tui_choice_head_cols(const char* question) {
+	return fp_visible_width(question) + 1 + 14 + 1;
+}
+
+static void tui_settle_choice(const char* question, const char* answer) {
+	size_t cols = fp_term_cols();
+	size_t up = (cols > 0 && tui_choice_head_cols(question) > 0)
+			    ? (tui_choice_head_cols(question) - 1) / cols
+			    : 0;
+
+	fp_out_lock();
+	if (up > 0) tui_cuu(up);
+	tui_wstr(FP_CR_ED_DOWN);
+	tui_wstr(question);
+	tui_wch(' ');
+	{
+		bool color = fp_get_color();
+		const char* sgr = strcmp(answer, "Yes") == 0
+					  ? FP_SGR_YES
+					  : (strcmp(answer, "No") == 0
+						     ? FP_SGR_NO
+						     : FP_SGR_BOLD);
+
+		tui_sgr(color, sgr);
+		tui_wstr(answer);
+		tui_sgr(color, FP_SGR_RESET);
+	}
+	tui_wch('\n');
+	fp_out_unlock();
+}
+
+fp_confirm_choice_t fp_prompt_confirm_choice(const char* question, bool dflt,
+					     void (*on_info)(void* ctx),
+					     void* ctx) {
+	struct tui_raw raw;
+	struct tui_key k;
+	bool ans;
+
+	if (!tui_raw_begin(&raw)) return dflt ? FP_CONFIRM_YES : FP_CONFIRM_NO;
+	for (;;) {
+		tui_write_choice_head(question);
+		for (;;) {
+			if (tui_read_key(&k) != 0) {
+				tui_raw_leave(&raw);
+				return FP_CONFIRM_NO;
+			}
+			if (k.kind == TUI_K_CHAR && (k.c == 'i' || k.c == 'I')) {
+				tui_settle_choice(question, "Info");
+				tui_raw_leave(&raw);
+				fp_out_lock();
+				tui_wstr(FP_SAVE_CURSOR);
+				fp_out_unlock();
+				if (on_info != NULL) on_info(ctx);
+				// One prompt only: restore to its line, clear what
+				// the menu and pager drew, then draw it again.
+				fp_out_lock();
+				tui_wstr(FP_RESTORE_CURSOR FP_CR FP_EL_LINE
+					 FP_ED_DOWN);
+				fp_out_unlock();
+				if (!tui_raw_begin(&raw))
+					return dflt ? FP_CONFIRM_YES
+						    : FP_CONFIRM_NO;
+				break;
+			}
+			if (tui_confirm_key(&k, dflt, false, &ans)) {
+				tui_settle_choice(question, ans ? "Yes" : "No");
+				tui_raw_leave(&raw);
+				return ans ? FP_CONFIRM_YES : FP_CONFIRM_NO;
+			}
+		}
+	}
+}
+
+// Use the pager the user already knows instead of a hand-rolled viewer.
+void fp_pager(const char* const* lines, size_t n) {
+	char path[] = "/tmp/flatpkg-info.XXXXXX";
+	int fd = mkstemp(path);
+
+	if (fd < 0) return;
+	for (size_t i = 0; i < n; i++) {
+		const char* line = lines[i] ? lines[i] : "";
+
+		(void)fp_write_fd(fd, line, strlen(line));
+		(void)fp_write_fd(fd, "\n", 1);
+	}
+	close(fd);
+	{
+		char* argv[] = {"/usr/bin/less", "-R", "-X", path, NULL};
+
+		(void)run_program(argv, -1, STDOUT_FILENO, STDERR_FILENO);
+	}
+	unlink(path);
 }
 
 int fp_prompt_menu(const char* title, const char* const* items, size_t n) {

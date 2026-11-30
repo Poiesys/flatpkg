@@ -1080,6 +1080,8 @@ static void finish_progress(const char* sn, const char* desc, bool success,
 
 void fp_progress_cursor_restore(void) { cursor_show(); }
 
+bool fp_cursor_row(size_t* out_row) { return query_cursor_row(out_row); }
+
 // Rows the log may use before it meets the pinned bars.
 static size_t log_room(void) {
 	return g_rows > g_bar_count ? g_rows - g_bar_count : 0;

@@ -1613,6 +1613,15 @@ static const char* plan_meta_text(const char* ref) {
 			return g_plan_meta[i].text;
 	return NULL;
 }
+const char* ostree_plan_meta_get(const char* ref) { return plan_meta_text(ref); }
+const char* ostree_plan_meta_find(const char* id) {
+	for (size_t i = 0; i < g_nplan_meta; i++)
+		if (g_plan_meta[i].text != NULL &&
+		    *g_plan_meta[i].text != '\0' &&
+		    strstr(g_plan_meta[i].ref, id) != NULL)
+			return g_plan_meta[i].text;
+	return NULL;
+}
 // Build the changeset in the CALLER: the world and the solver are
 // policy and run unprivileged. The metadata the solver needs came
 // from a PREFETCH request, because only the daemon writes the repo.

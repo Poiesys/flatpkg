@@ -276,6 +276,20 @@ bool fp_prompt_confirm_default(const char* question, bool dflt) {
 	return dflt;
 }
 
+fp_confirm_choice_t fp_prompt_confirm_choice(const char* question, bool dflt,
+					     void (*on_info)(void* ctx),
+					     void* ctx) {
+	(void)question;
+	(void)on_info;
+	(void)ctx;
+	return dflt ? FP_CONFIRM_YES : FP_CONFIRM_NO;
+}
+
+void fp_pager(const char* const* lines, size_t n) {
+	(void)lines;
+	(void)n;
+}
+
 int fp_prompt_menu(const char* title, const char* const* items, size_t n) {
 	return -1;
 }

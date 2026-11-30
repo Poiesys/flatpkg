@@ -85,6 +85,10 @@ static inline size_t fp_msg_avail(size_t cols) {
 // blinking block dragged around the progress area is a second animation.
 #define FP_CSI_HIDE_CURSOR FP_CSI "?25l"
 #define FP_CSI_SHOW_CURSOR FP_CSI "?25h"
+#define FP_SAVE_CURSOR FP_ESC "7"
+#define FP_RESTORE_CURSOR FP_ESC "8"
+#define FP_ALT_SCREEN_ON FP_CSI "?1049h"
+#define FP_ALT_SCREEN_OFF FP_CSI "?1049l"
 
 typedef struct {
 	size_t cols;
@@ -96,6 +100,8 @@ fp_term_t fp_term_info(void);
 size_t fp_term_cols(void);
 size_t fp_term_rows(void);
 bool fp_fd_is_tty(int fd);
+// Ask the terminal for the cursor's current row (1-based).
+bool fp_cursor_row(size_t* out_row);
 
 void fp_out_lock(void);
 void fp_out_unlock(void);
