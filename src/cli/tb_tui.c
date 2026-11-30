@@ -649,7 +649,6 @@ static void tui_write_choice_head(const char* question) {
 	tui_sgr(color, FP_SGR_RESET);
 	tui_wstr(" " FP_SGR_YES "Yes" FP_SGR_RESET "/" FP_SGR_NO "no"
 		 FP_SGR_RESET "/" FP_SGR_DIM "info" FP_SGR_RESET " ");
-	tui_wch('\n');
 	fp_out_unlock();
 }
 

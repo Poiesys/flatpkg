@@ -55,6 +55,8 @@ grep -q '"Metadata"' "$T/info.inc" ||
 	bug "the info view has no metadata"
 grep -q 'fetching metadata' "$T/info.inc" ||
 	bug "a pending app does not fetch its metadata"
+grep -q 'store_root()' "$T/info.inc" ||
+	bug "an uninstalled app is probed before store_resolve logs an error"
 grep -q 'info_raw_metadata' "$T/info.inc" ||
 	bug "prefetched metadata is not rendered"
 

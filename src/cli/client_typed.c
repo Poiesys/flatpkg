@@ -822,7 +822,12 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 	info_kv(lines, n, "App", id);
 	info_kv(lines, n, "Remote", remote);
 
-	if (store_resolve(id, &sb, &meta) != 0) {
+	char probe[PATH_MAX];
+	struct stat pst;
+
+	snprintf(probe, sizeof(probe), "%s/app/%s", store_root(), id);
+	if (stat(probe, &pst) != 0 || !S_ISDIR(pst.st_mode) ||
+	    store_resolve(id, &sb, &meta) != 0) {
 		const char* text = NULL;
 		const char* ref = NULL;
 		fp_spin_t sp = fp_spin_init("ostree", "",
