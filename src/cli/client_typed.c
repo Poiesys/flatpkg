@@ -843,13 +843,31 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 		}
 		info_kv(lines, n, "Installed size", "not installed yet");
 		if (text != NULL) {
-			bool parsed = overrides_from_text(text, "", &meta) == 0;
+			const char* p = text;
 
-			if (parsed) {
-				info_kv(lines, n, "Version", meta.version);
-				info_kv(lines, n, "Runtime", meta.runtime_ref);
-				info_kv(lines, n, "SDK", meta.sdk_ref);
-				fp_metadata_free(&meta);
+			while (*p != '\0') {
+				const char* end = strchr(p, '\n');
+				char buf[FP_MAX_MSG], *eq;
+				size_t len;
+
+				if (end == NULL) end = p + strlen(p);
+				len = (size_t)(end - p);
+				if (len >= sizeof(buf) - 1) len = sizeof(buf) - 2;
+				memcpy(buf, p, len);
+				buf[len] = '\0';
+				eq = strchr(buf, '=');
+				if (eq != NULL) {
+					*eq = '\0';
+					if (strcmp(buf, "version") == 0)
+						info_kv(lines, n, "Version", eq + 1);
+					else if (strcmp(buf, "runtime") == 0)
+						info_kv(lines, n, "Runtime", eq + 1);
+					else if (strcmp(buf, "sdk") == 0)
+						info_kv(lines, n, "SDK", eq + 1);
+					else if (strcmp(buf, "command") == 0)
+						info_kv(lines, n, "Command", eq + 1);
+				}
+				p = *end == '\n' ? end + 1 : end;
 			}
 			info_raw_metadata(lines, n, text);
 		} else {

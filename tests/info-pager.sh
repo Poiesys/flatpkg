@@ -55,8 +55,8 @@ grep -q '"Metadata"' "$T/info.inc" ||
 	bug "the info view has no metadata"
 grep -q 'fetching metadata' "$T/info.inc" ||
 	bug "a pending app does not fetch its metadata"
-grep -q 'overrides_from_text(text, ""' "$T/info.inc" ||
-	bug "parsing prefetched metadata crashes on a null dir"
+grep -q 'info_raw_metadata' "$T/info.inc" ||
+	bug "prefetched metadata is not rendered"
 
 # The loop must be able to fail: a prompt without the info branch would stop
 # after the first Yes/no and never show the view.

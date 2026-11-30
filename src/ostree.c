@@ -1535,11 +1535,22 @@ char* summary_ref_metadata_text(const char* remote,
 		return out;
 	}
 	char* body = summary_xa_metadata(remote, refstr);
-	if (body) return body;
+	if (body != NULL) {
+		// An empty xa.cache entry says the summary has no metadata for
+		// this ref; fall through to the commit so the info view gets the
+		// real thing instead of an empty string.
+		if (*body != '\0') return body;
+		free(body);
+	}
 	const remote_refs_t* rr =
 		remote_refs_cached(remote, "Looking up metadata");
 	if (!rr || rr->failed) return NULL;
-	return summary_xa_metadata(remote, refstr);
+	body = summary_xa_metadata(remote, refstr);
+	if (body != NULL && *body == '\0') {
+		free(body);
+		return NULL;
+	}
+	return body;
 }
 // A plan row may name its own remote (`flathub:runtime/...`); the kind word is
 // whatever follows the colon.  Rows the planner built from metadata carry no
