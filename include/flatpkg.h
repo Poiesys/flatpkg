@@ -423,6 +423,9 @@ typedef struct {
 	// is a launch in progress, not a leak.
 	int root_lock_fd;
 
+	// Decided as root, before jail_attach(): the host's runtime dir is not
+	// visible to the child, so it cannot re-probe the socket itself.
+	bool wayland_usable;
 	char wayland_display[64];
 } sandbox_t;
 

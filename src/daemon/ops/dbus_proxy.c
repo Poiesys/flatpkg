@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <sys/param.h>
 #include <sys/socket.h>
@@ -41,16 +42,29 @@ static bool unix_socket_live(const char* path) {
 	return rc == 0;
 }
 
-// One entry, exactly unix:path=<absolute path>: no list, no other keys.  A
-// permissive parse hands libdbus a transport (unixexec:) that runs a program,
-// and the helper below runs before any privilege drop.
+// One entry, unix:path=<absolute path> with only dbus-launch's ,guid=<hex>
+// suffix: no list, no other keys.  A permissive parse hands libdbus a
+// transport (unixexec:) that runs a program, and the helper below runs
+// before any privilege drop.
 static char* address_unix_path(const char* address) {
 	assert(address != NULL);
 	if (strncmp(address, "unix:path=", 10) != 0) return NULL;
 	const char* path = address + 10;
 	if (path[0] != '/') return NULL;
-	if (strpbrk(path, ";,") != NULL) return NULL;
-	return xstrdup(path);
+	const char* end = strchr(path, ',');
+	if (end != NULL) {
+		const char* guid = end + 1;
+
+		if (strncmp(guid, "guid=", 5) != 0) return NULL;
+		guid += 5;
+		if (*guid == '\0') return NULL;
+		for (const char* p = guid; *p != '\0'; p++)
+			if (!isxdigit((unsigned char)*p)) return NULL;
+	} else {
+		end = path + strlen(path);
+	}
+	if (memchr(path, ';', (size_t)(end - path)) != NULL) return NULL;
+	return strndup(path, (size_t)(end - path));
 }
 
 static bool path_is_user_socket(const char* path, uid_t uid) {

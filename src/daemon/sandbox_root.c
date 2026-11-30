@@ -2724,7 +2724,59 @@ static int stage_time(sandbox_t* sb) {
 	return 0;
 }
 
+// A killed launch leaves a PID lock in the app's private temp dir.  The next
+// one then reads it as another live instance, tries to talk to its socket and
+// exits instead of opening a window (Easy Effects does exactly this).  A
+// fresh per-launch tmp would not have the file, so drop locks whose process
+// is gone.  Only regular files owned by the caller are considered, and the
+// PID is read from the descriptor the unlink is checked against.
+static void clear_dead_app_locks(const sandbox_plan_t* plan) {
+	if (plan->app_data_dir == NULL || plan->app_data_dir[0] == '\0') return;
+	char dir[PATH_MAX];
+	snprintf(dir, sizeof(dir), "%s/cache/tmp", plan->app_data_dir);
+	int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	if (dfd < 0) return;
+	DIR* d = fdopendir(dfd);
+	if (d == NULL) {
+		close(dfd);
+		return;
+	}
+	struct dirent* de;
+
+	while ((de = readdir(d)) != NULL) {
+		const char* nm = de->d_name;
+		size_t nl = strlen(nm);
+		struct stat lst, st;
+		char buf[64];
+		char* end;
+		long pid;
+		int fd;
+		ssize_t n;
+
+		if (nl <= 5 || strcmp(nm + nl - 5, ".lock") != 0) continue;
+		if (fstatat(dfd, nm, &lst, AT_SYMLINK_NOFOLLOW) != 0 ||
+		    !S_ISREG(lst.st_mode) || lst.st_uid != plan->uid)
+			continue;
+		fd = openat(dfd, nm, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+		if (fd < 0) continue;
+		n = read(fd, buf, sizeof(buf) - 1);
+		if (n > 0 && fstat(fd, &st) == 0) {
+			buf[n] = '\0';
+			pid = strtol(buf, &end, 10);
+			if (end != buf && (*end == '\n' || *end == '\0') &&
+			    pid > 0 && kill((pid_t)pid, 0) == -1 &&
+			    errno == ESRCH && lst.st_ino == st.st_ino &&
+			    lst.st_dev == st.st_dev &&
+			    unlinkat(dfd, nm, 0) == 0)
+				fpkg_debugf("dropped stale lock %s/%s", dir, nm);
+		}
+		close(fd);
+	}
+	closedir(d);
+}
+
 static int stage_var(sandbox_t* sb, const sandbox_plan_t* plan) {
+	clear_dead_app_locks(plan);
 	{
 		static const struct {
 			const char* sub;

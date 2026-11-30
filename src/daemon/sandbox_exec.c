@@ -614,8 +614,7 @@ static void child_unset_inherited_env(sandbox_t* sb,
 		       "/.madvise_shim.so",
 		       1);
 
-	if (sandbox_wayland_usable(plan) &&
-	    cli_getenv("FLATPKG_NO_SHIMS") == NULL &&
+	if (sb->wayland_usable && cli_getenv("FLATPKG_NO_SHIMS") == NULL &&
 	    access("/run/flatpak/dmabuf_devt_shim.so", R_OK) == 0) {
 		char map[512];
 		const char* cur = cli_getenv("LD_PRELOAD");
@@ -649,7 +648,7 @@ static void child_set_socket_env(sandbox_t* sb,
 				 const sandbox_plan_t* plan) {
 	char buf[4096];
 	bool x11 = plan->sock_x11 ||
-		   (plan->sock_fallback_x11 && !sandbox_wayland_usable(plan));
+		   (plan->sock_fallback_x11 && !sb->wayland_usable);
 
 	if (!x11) unsetenv("DISPLAY");
 	if (sb->xauth_written)
@@ -662,8 +661,7 @@ static void child_set_socket_env(sandbox_t* sb,
 			 sb->p11kit_socket_name);
 		setenv("P11_KIT_SERVER_ADDRESS", buf, 1);
 	}
-	if (sandbox_wayland_usable(plan) &&
-	    sb->wayland_display[0] != '\0')
+	if (sb->wayland_usable && sb->wayland_display[0] != '\0')
 		setenv("WAYLAND_DISPLAY", sb->wayland_display, 1);
 	else
 		unsetenv("WAYLAND_DISPLAY");
@@ -864,6 +862,9 @@ int sandbox_exec(sandbox_t* sb, const fp_metadata_t* meta,
 		 const sandbox_plan_t* plan, char* const extra_argv[]) {
 	assert(sb != NULL);
 	assert(meta != NULL);
+	// The child cannot stat the host's runtime dir once it is in the jail:
+	// answer the Wayland question here, where the socket is still visible.
+	sb->wayland_usable = sandbox_wayland_usable(plan);
 	// The run-environ snapshot: before jail_attach(), where this path does
 	// not exist.
 	instance_save_run_environ(sb, meta, plan);
