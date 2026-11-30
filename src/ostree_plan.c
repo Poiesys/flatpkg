@@ -1,5 +1,10 @@
 #include "ostree_internal.h"
 
+// Uninstall works only from what the store already knows.  Set while a
+// removal is planned and its table is drawn, so no ref list is fetched.
+static bool g_offline_refs;
+void ostree_set_offline_refs(bool on) { g_offline_refs = on; }
+
 // Forward declarations for helpers used before their definition.
 void related_refs_for_metadata(const fp_metadata_t* meta,
 				      const char* parent_branch,
@@ -86,6 +91,9 @@ remote_refs_t* remote_refs_cached(const char* remote,
 	if (e &&
 	    now - e->at < (e->failed ? REMOTE_REFS_RETRY_S : REMOTE_REFS_TTL_S))
 		return e;
+	// An uninstall must not reach the network.  A cached answer is usable;
+	// anything else is simply unknown, and the caller can say so.
+	if (g_offline_refs) return NULL;
 	if (!e) {
 		remote_refs_t* grown =
 			realloc(g_rrefs, (g_nrrefs + 1) * sizeof(*grown));
@@ -425,9 +433,9 @@ static char* perms_join2(const strlist_t* a, const strlist_t* b) {
 	s[off] = '\0';
 	return s;
 }
-// The permissions an app's metadata declares, as a 2-column table
-// before the changeset; apps only, and silent when none are declared.
-static void perms_print(const fp_metadata_t* m) {
+// Retained for the permissions redesign: not drawn while the output is being
+// reworked, but kept here so the metadata helpers stay with their table.
+void perms_print(const fp_metadata_t* m) {
 	assert(m != NULL);
 	// Category labels (string literals) and matching heap-allocated values.
 	static const char* const klabels[] = {
@@ -477,6 +485,35 @@ static void perms_print(const fp_metadata_t* m) {
 	free(rows);
 	free(cells);
 }
+// An installed row's origin is the remote it was deployed from.  The solver
+// makes upgrade and remove rows without asking a remote, so read it back from
+// the deploy rather than stamping every row with the request's one remote.
+static void row_origin(const char* ref, char* out, size_t cap) {
+	out[0] = '\0';
+	if (ref == NULL || cap == 0) return;
+	fpkg_ref_t parsed;
+	if (ref_parse(ref, &parsed) != 0) return;
+	ref_free(&parsed);
+
+	const char* body = ref;
+	const char* colon = strchr(ref, ':');
+	if (colon != NULL) body = colon + 1;
+	char type[32], id[256], arch[64], branch[64];
+	if (sscanf(body, "%31[^/]/%255[^/]/%63[^/]/%63s", type, id, arch,
+		   branch) != 4)
+		return;
+	if (strcmp(type, "app") != 0 && strcmp(type, "runtime") != 0) return;
+
+	char path[PATH_MAX];
+	snprintf(path, sizeof(path), "%s/%s/%s/%s/%s/.origin", store_root(),
+		 type, id, arch, branch);
+	char* remote = slurp_file(path);
+	if (remote == NULL) return;
+	trim(remote);
+	snprintf(out, cap, "%s", remote);
+	free(remote);
+}
+
 void changeset_show_full(const flatpkg_changeset_t* cs, const char* remote) {
 	assert(cs != NULL);
 
@@ -550,8 +587,32 @@ void changeset_show_full(const flatpkg_changeset_t* cs, const char* remote) {
 		cells[nr * CH_COLS + CH_BRANCH] =
 			xstrdup(r.branch ? r.branch : "");
 		cells[nr * CH_COLS + CH_OP] = xstrdup(op);
-		cells[nr * CH_COLS + CH_REMOTE] =
-			xstrdup(remote ? remote : "-");
+		{
+			char origin[PATH_MAX];
+			char found[256] = "";
+			const char* rowremote = c->remote;
+
+			if (rowremote == NULL || *rowremote == '\0') {
+				row_origin(c->ref, origin, sizeof(origin));
+				if (origin[0] != '\0') rowremote = origin;
+			}
+			// A dependency row is planned from metadata, not from a
+			// request: ask which remote actually carries the ref instead
+			// of leaving the column empty for anything but explicit rows.
+			if (rowremote == NULL || *rowremote == '\0') {
+				char* r = remote_for_ref(remote, c->ref);
+
+				if (r != NULL) {
+					snprintf(found, sizeof(found), "%s", r);
+					free(r);
+					rowremote = found;
+				}
+			}
+			cells[nr * CH_COLS + CH_REMOTE] =
+				xstrdup(rowremote != NULL && *rowremote != '\0'
+						? rowremote
+						: "-");
+		}
 		nr++;
 		ref_free(&r);
 	}
@@ -1498,6 +1559,7 @@ static void install_req_add_row(flatpkg_changeset_t* cs,
 
 		if (!extension_row_installs(cs, q->ref.id, branch))
 			changeset_add_install(cs, nref, branch);
+		changeset_set_row_remote(cs, nref, rowremote);
 		return;
 	}
 	if (changeset_has_ref_id(cs, q->ref.id)) {
@@ -1516,12 +1578,14 @@ static void install_req_add_row(flatpkg_changeset_t* cs,
 			cs->items[i].ref = xstrdup(nref);
 			break;
 		}
+		changeset_set_row_remote(cs, nref, rowremote);
 		return;
 	}
 	if (reinstall)
 		changeset_add_reinstall(cs, nref);
 	else
 		changeset_add_noop(cs, nref);
+	changeset_set_row_remote(cs, nref, rowremote);
 }
 static plan_meta_t g_plan_meta[128];
 static size_t g_nplan_meta;
@@ -1612,10 +1676,6 @@ int ostree_plan_install(const char** requests, const char* const* commits,
 		install_req_add_row(&out->cs, &reqs[i], reinstall);
 
 	const char* table_remote = n == 1 ? reqs[0].remote : NULL;
-	for (size_t i = 0; i < n; i++)
-		if (!reqs[i].is_runtime && !reqs[i].is_ext &&
-		    reqs[i].meta.app_id)
-			perms_print(&reqs[i].meta);
 	changeset_show_full(&out->cs, table_remote);
 	out->remote = n == 1 && reqs[0].remote != NULL
 			      ? xstrdup(reqs[0].remote)
@@ -1642,7 +1702,11 @@ int ostree_plan_remove(const char** refs, size_t nrefs, bool rdepends,
 	assert(nrefs > 0);
 	assert(out != NULL);
 	memset(out, 0, sizeof(*out));
-	if (world_load(&out->world) != 0) return -1;
+	ostree_set_offline_refs(true);
+	if (world_load(&out->world) != 0) {
+		ostree_set_offline_refs(false);
+		return -1;
+	}
 
 	char** noops = NULL;
 	size_t nnoops = 0, capnoops = 0;
@@ -1726,6 +1790,7 @@ int ostree_plan_remove(const char** refs, size_t nrefs, bool rdepends,
 	changeset_show_full(&out->cs, NULL);
 	rc = 0;
 out:
+	ostree_set_offline_refs(false);
 	for (size_t i = 0; i < nnoops; i++) free(noops[i]);
 	free(noops);
 	if (rc != 0) {

@@ -53,6 +53,7 @@ typedef struct {
 static tb_slot_t g_bar_slots[TB_MAX_BARS];
 static size_t g_bar_count;
 static bool g_anchor;
+static bool g_no_pin; // a cursor-position query failed: never ask again
 static unsigned g_one_shot_slot;
 static bool g_pin;
 static size_t g_rows = 24;
@@ -772,7 +773,7 @@ static bool term_dumb(void) {
 
 static bool anchor_possible(void) {
 	return fp_term_info().is_tty && fp_fd_is_tty(STDIN_FILENO) &&
-	       !term_dumb();
+	       !term_dumb() && !g_no_pin;
 }
 
 static void engage_area(void) {
@@ -780,7 +781,14 @@ static void engage_area(void) {
 
 	g_anchor = true;
 	g_pin = false;
-	if (!query_cursor_row(&row)) return;
+	if (!query_cursor_row(&row)) {
+		// No cursor row means no fixed place to pin.  Fall back to plain
+		// lines that take turns instead of drawing several bars relative to
+		// a cursor the log keeps moving.
+		g_no_pin = true;
+		g_anchor = false;
+		return;
+	}
 	g_pin = true;
 	g_rows = fp_term_rows();
 	g_log_row = row;
@@ -1063,20 +1071,10 @@ static void finish_progress(const char* sn, const char* desc, bool success,
 		set_osc_progress(false, 0, success ? TB_OSC_CLEAR : TB_OSC_ERR);
 		return;
 	}
-	if (fp_get_was_progress_line()) {
-		char nl = '\n';
-		char buf[8];
-		tbbuf t;
-
-		t.b = buf;
-		t.cap = sizeof(buf);
-		t.pos = 0;
-		tb_add(&t, &nl, 1);
-		tb_emit(&t);
-		fp_set_was_progress_line(false);
-		cursor_show();
-	}
+	// print_line_locked() clears a live progress line before it writes, so
+	// this result takes the start line's place instead of following it.
 	fp_logf(sn, desc, lv, "%s", full);
+	cursor_show();
 	set_osc_progress(false, 0, success ? TB_OSC_CLEAR : TB_OSC_ERR);
 }
 

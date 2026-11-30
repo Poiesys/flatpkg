@@ -68,6 +68,9 @@ typedef struct {
 	char* refstr;
 	char* label;
 	int rc;
+	// A prefetched ref will be installed by the transaction, whose result
+	// line is the one report: no "Pulled" line for it.
+	bool quiet;
 } pull_job_t;
 
 typedef struct {

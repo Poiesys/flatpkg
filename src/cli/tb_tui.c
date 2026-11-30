@@ -376,9 +376,21 @@ static int tui_run_menu(const char* title, const char* const* items, size_t n) {
 	}
 pick:
 	rc = (int)sel;
+	fp_out_lock();
+	tui_cuu(n + 1); // the title row and n item rows
+	tui_wstr(FP_CR_ED_DOWN);
+	fp_out_unlock();
+	fp_logf("menu", "", FP_LEVEL_OKAY, "%s%s", get_string("Chose: "),
+		items[sel] ? items[sel] : "");
 	goto out;
 cancel:
 	rc = -1;
+	fp_out_lock();
+	tui_cuu(n + 1);
+	tui_wstr(FP_CR_ED_DOWN);
+	fp_out_unlock();
+	fp_logf("menu", "", FP_LEVEL_WARN, "%s",
+		get_string("Choose cancelled"));
 out:
 	tui_raw_leave(&raw);
 	return rc;

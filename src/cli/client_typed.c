@@ -939,14 +939,65 @@ static int typed_send_request(typed_ctx_t* c) {
 	return 0;
 }
 
+// One bar per progress stage: parallel pulls report at once, and reusing a
+// single bar would draw them on top of each other.
+#define TYPED_MAX_BARS 16
+
+typedef struct {
+	char* stage;
+	fp_bar_t bar;
+} typed_bar_slot_t;
+
+typedef struct {
+	typed_bar_slot_t slot[TYPED_MAX_BARS];
+} typed_bars_t;
+
+static fp_bar_t* typed_bar_for(typed_bars_t* bars, const char* stage,
+			       uint64_t total) {
+	for (size_t i = 0; i < TYPED_MAX_BARS; i++)
+		if (bars->slot[i].stage != NULL &&
+		    strcmp(bars->slot[i].stage, stage) == 0)
+			return &bars->slot[i].bar;
+	for (size_t i = 0; i < TYPED_MAX_BARS; i++) {
+		if (bars->slot[i].stage != NULL) continue;
+		bars->slot[i].stage = xstrdup(stage);
+		bars->slot[i].bar =
+			fp_bar_init("daemon", "", bars->slot[i].stage, total);
+		return &bars->slot[i].bar;
+	}
+	return NULL;
+}
+
+static void typed_bar_drop(typed_bars_t* bars, fp_bar_t* b) {
+	for (size_t i = 0; i < TYPED_MAX_BARS; i++) {
+		if (bars->slot[i].stage == NULL || &bars->slot[i].bar != b)
+			continue;
+		fp_bar_dismiss(b);
+		free(bars->slot[i].stage);
+		bars->slot[i].stage = NULL;
+		memset(&bars->slot[i].bar, 0, sizeof(bars->slot[i].bar));
+		return;
+	}
+}
+
+static void typed_bars_clear(typed_bars_t* bars) {
+	for (size_t i = 0; i < TYPED_MAX_BARS; i++) {
+		if (bars->slot[i].stage == NULL) continue;
+		fp_bar_dismiss(&bars->slot[i].bar);
+		free(bars->slot[i].stage);
+		bars->slot[i].stage = NULL;
+	}
+}
+
 static int typed_render(typed_ctx_t* c) {
 	int exit_code = 1;
 	bool finished = false;
 	bool said_error = false;
 	bool print_error = false;
-	fp_bar_t bar;
-	bool have_bar = false;
+	typed_bars_t bars;
 	int e;
+
+	memset(&bars, 0, sizeof(bars));
 
 	while (!finished) {
 		nvlist_t* nvl = NULL;
@@ -980,20 +1031,23 @@ static int typed_render(typed_ctx_t* c) {
 			}
 			break;
 		}
-		case FP_EV_OP_PROGRESS:
+		case FP_EV_OP_PROGRESS: {
 			// A bar is for a person at a terminal; into a pipe or file it is one line per
 			// update, and the log records already say what finished.
-			if (ev.u.progress.total == 0 || !fp_is_tty()) break;
-			if (!have_bar ||
-			    strcmp(bar.label, ev.u.progress.stage) != 0) {
-				if (have_bar) fp_bar_dismiss(&bar);
-				bar = fp_bar_init("daemon", "",
-						  ev.u.progress.stage,
-						  ev.u.progress.total);
-				have_bar = true;
-			}
-			fp_bar_update(&bar, ev.u.progress.current);
+			uint64_t total = ev.u.progress.total;
+			uint64_t cur = ev.u.progress.current;
+			fp_bar_t* b;
+
+			if (total == 0 || !fp_is_tty()) break;
+			b = typed_bar_for(&bars,
+					  ev.u.progress.stage ? ev.u.progress.stage : "",
+					  total);
+			if (b == NULL) break;
+			fp_bar_update(b, cur);
+			// The worker's final 100% is followed by its result line.
+			if (cur >= total) typed_bar_drop(&bars, b);
 			break;
+		}
 		case FP_EV_META:
 			if (c->typed.type == FP_REQ_LOCAL_REF_INFO) {
 				if (cmd_remote_info_print(
@@ -1006,8 +1060,7 @@ static int typed_render(typed_ctx_t* c) {
 			}
 			break;
 		case FP_EV_OP_FINISHED:
-			if (have_bar) fp_bar_dismiss(&bar);
-			have_bar = false;
+			typed_bars_clear(&bars);
 			exit_code = (int)ev.u.finished.status;
 			if (exit_code != 0 && !said_error &&
 			    ev.u.finished.error && *ev.u.finished.error)
@@ -1019,6 +1072,7 @@ static int typed_render(typed_ctx_t* c) {
 		}
 		fp_event_free(&ev);
 	}
+	typed_bars_clear(&bars);
 	if (c->typed.type == FP_REQ_RUN || c->typed.type == FP_REQ_ENTER)
 		client_leave_raw_stdin();
 	if (!finished) {

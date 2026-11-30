@@ -166,7 +166,14 @@ bool fp_bar_can_pin(void) { return false; }
 bool fp_bar_pinned(const fp_bar_t* b) {
 	return false;
 }
-void fp_bar_dismiss(fp_bar_t* b) { (void)b; }
+void fp_bar_dismiss(fp_bar_t* b) {
+	if (b == NULL || b->finished) return;
+	b->finished = 1;
+	// The caller's bar is driven by progress events: send the last one so
+	// it reaches 100% and goes away, without a second result line.
+	if (b->total > 0)
+		(void)fp_record_progress(b->label, b->total, b->total);
+}
 
 fp_bar_t fp_bar_init(const char* scope, const char* desc, const char* label,
 		     uint64_t total) {
@@ -189,7 +196,7 @@ void fp_bar_set_throttle(fp_bar_t* b, uint32_t ms) {
 }
 
 void fp_bar_update(fp_bar_t* b, uint64_t current) {
-	if (b == NULL) return;
+	if (b == NULL || b->finished) return;
 	b->current = current;
 	if (!fp_record_progress(b->label, current, b->total)) return;
 }

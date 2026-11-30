@@ -1,9 +1,13 @@
 #include "../ostree_internal.h"
 
 #include <errno.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+
+// Parallel removals share the repo, the history file and the exports farm.
+static pthread_mutex_t g_remove_tail = PTHREAD_MUTEX_INITIALIZER;
 
 static int uninstall_target_type(const char* id, const char** type_out) {
 	assert(id != NULL);
@@ -19,12 +23,13 @@ static int uninstall_target_type(const char* id, const char** type_out) {
 }
 
 static void uninstall_deploy(const char* deploy_type, const char* ref_kind,
-			     const char* id) {
+			     const char* id, const char* branch) {
 	assert(deploy_type != NULL);
 	assert(ref_kind != NULL);
 	fpkg_ref_t r;
 	memset(&r, 0, sizeof(r));
 	r.id = (char*)id;
+	r.branch = (char*)branch;
 	char branch_dir[PATH_MAX];
 	char* remote = NULL;
 	if (find_deploy_dir(deploy_type, &r, branch_dir, sizeof(branch_dir)) ==
@@ -52,10 +57,15 @@ static void uninstall_deploy(const char* deploy_type, const char* ref_kind,
 	}
 	{
 		char label[288], done[288];
-		snprintf(label, sizeof(label), "uninstalling %s %s",
-			 deploy_type, id);
-		snprintf(done, sizeof(done), "uninstalled %s %s", deploy_type,
-			 id);
+		// The branch is part of the stage name: two branches of one
+		// extension are two removals and must get two bars.
+		const char* br = r.branch != NULL && *r.branch != '\0'
+					 ? r.branch
+					 : "";
+		snprintf(label, sizeof(label), "uninstalling %s %s%s%s",
+			 deploy_type, id, br[0] != '\0' ? ":" : "", br);
+		snprintf(done, sizeof(done), "uninstalled %s %s%s%s", deploy_type,
+			 id, br[0] != '\0' ? ":" : "", br);
 		if (store_remove_tree(path, label, done) != 0)
 			fpkg_warnf("remove %s: %s", path, strerror(errno));
 	}
@@ -213,8 +223,10 @@ int remove_deploy_ref(const char* ref) {
 
 	// Extensions are store-only: they have no world entry.
 	if (strcmp(type, "extension") == 0) {
-		uninstall_deploy("extension", "runtime", r.id);
+		uninstall_deploy("extension", "runtime", r.id, r.branch);
+		pthread_mutex_lock(&g_remove_tail);
 		prune_repo();
+		pthread_mutex_unlock(&g_remove_tail);
 		ref_free(&r);
 		return 0;
 	}
@@ -233,13 +245,16 @@ int remove_deploy_ref(const char* ref) {
 				 branch_dir + slen + 1);
 		if (logged[0] == '\0')
 			snprintf(logged, sizeof(logged), "%s/%s", type, r.id);
-		uninstall_deploy(type, type, r.id);
+		uninstall_deploy(type, type, r.id, r.branch);
+		pthread_mutex_lock(&g_remove_tail);
 		history_append("remove", logged, NULL, NULL);
+		// The plan that got us here already lists the orphans this
+		// removal leaves behind, so sweeping them again would remove
+		// them twice.
+		prune_repo();
+		if (strcmp(type, "app") == 0) (void)store_update_exports();
+		pthread_mutex_unlock(&g_remove_tail);
 	}
-	// The plan that got us here already lists the orphans this removal
-	// leaves behind, so sweeping them again would remove them twice.
-	prune_repo();
-	if (strcmp(type, "app") == 0) (void)store_update_exports();
 	ref_free(&r);
 	return 0;
 }

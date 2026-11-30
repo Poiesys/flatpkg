@@ -551,6 +551,20 @@ static void changeset_add(flatpkg_changeset_t* cs, flatpkg_change_type_t type,
 	c->new_version = new_version ? xstrdup(new_version) : NULL;
 }
 
+void changeset_set_row_remote(flatpkg_changeset_t* cs, const char* ref,
+			      const char* remote) {
+	assert(cs != NULL);
+	assert(ref != NULL);
+	for (size_t i = cs->count; i > 0; i--) {
+		flatpkg_change_t* c = &cs->items[i - 1];
+
+		if (c->ref == NULL || strcmp(c->ref, ref) != 0) continue;
+		free(c->remote);
+		c->remote = xstrdup(remote != NULL ? remote : "");
+		return;
+	}
+}
+
 void changeset_add_noop(flatpkg_changeset_t* cs, const char* ref) {
 	assert(cs != NULL);
 	assert(ref != NULL);
@@ -921,8 +935,11 @@ void flatpkg_txn_op(flatpkg_txn_t* t, const char* verb, const char* ref) {
 			 t->total);
 		fp_bar_set_label(&t->bar, label);
 		fp_bar_update(&t->bar, t->done);
-	} else
-		fpkg_infof("(%zu/%zu) %s %s", t->done + 1, t->total, verb, ref);
+	}
+	// Without a bar this used to log "(n/m) verb ref", a start line the
+	// operation's result could not replace.  The result is the one record.
+	(void)verb;
+	(void)ref;
 }
 
 void flatpkg_txn_pull_begin(flatpkg_txn_t* t, size_t n) {
@@ -1020,6 +1037,7 @@ void changeset_free(flatpkg_changeset_t* cs) {
 		free(cs->items[i].ref);
 		free(cs->items[i].old_version);
 		free(cs->items[i].new_version);
+		free(cs->items[i].remote);
 	}
 	free(cs->items);
 	memset(cs, 0, sizeof(*cs));

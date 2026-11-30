@@ -266,8 +266,14 @@ int store_remove_tree(const char* path, const char* label,
 	}
 
 	char* paths[2] = {(char*)path, NULL};
-	FTS* ft = fts_open(paths, FTS_PHYSICAL | FTS_NOSTAT | FTS_XDEV, NULL);
+	// FTS_NOCHDIR: a walk must not change the process-wide cwd, or a
+	// parallel removal would unlink paths in another worker's directory.
+	FTS* ft = fts_open(paths,
+			   FTS_PHYSICAL | FTS_NOSTAT | FTS_XDEV | FTS_NOCHDIR,
+			   NULL);
 	if (!ft) {
+		// A sibling branch of the same id may have taken the tree.
+		if (errno == ENOENT) return 0;
 		fpkg_warnf("cannot open %s: %s", path, strerror(errno));
 		return -1;
 	}
@@ -278,8 +284,11 @@ int store_remove_tree(const char* path, const char* label,
 		if (e->fts_info != FTS_D) total++;
 	fts_close(ft);
 
-	ft = fts_open(paths, FTS_PHYSICAL | FTS_NOSTAT | FTS_XDEV, NULL);
+	ft = fts_open(paths,
+		     FTS_PHYSICAL | FTS_NOSTAT | FTS_XDEV | FTS_NOCHDIR,
+		     NULL);
 	if (!ft) {
+		if (errno == ENOENT) return 0;
 		fpkg_warnf("cannot open %s: %s", path, strerror(errno));
 		return -1;
 	}
@@ -295,14 +304,20 @@ int store_remove_tree(const char* path, const char* label,
 		switch (e->fts_info) {
 		case FTS_DP:
 		case FTS_DNR:
-			if (rmdir(e->fts_accpath) != 0 && errno != ENOENT)
+			if (rmdir(e->fts_accpath) != 0 && errno != ENOENT) {
+				fpkg_warnf("rmdir %s: %s", e->fts_accpath,
+					   strerror(errno));
 				rc = -1;
+			}
 			break;
 		case FTS_D:
 			break;
 		default:
-			if (unlink(e->fts_accpath) != 0 && errno != ENOENT)
+			if (unlink(e->fts_accpath) != 0 && errno != ENOENT) {
+				fpkg_warnf("unlink %s: %s", e->fts_accpath,
+					   strerror(errno));
 				rc = -1;
+			}
 			break;
 		}
 		n++;

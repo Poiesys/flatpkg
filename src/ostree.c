@@ -495,16 +495,17 @@ static int tool_ok_bar_q(char* const argv[], const char* what,
 	fp_bar_t pb = fp_bar_init(FPKG_MODULE, "", label, 100);
 	pull_bar_t s = {&pb, 0};
 	fp_bar_update(&pb, 0);
-	if (!fp_bar_pinned(&pb)) fpkg_infof("Started %s", label);
+	// No "Started" line: the result below replaces it, and a bar in the
+	// caller already names the work while it runs.
 	if (ostree_run_cb(argv, &res, transfer_progress_cb, &s, pull_bar_tick,
 			  &s) != 0) {
-		fp_bar_finishf(&pb, 0, "failed");
+		fp_bar_dismiss(&pb);
 		fpkg_errorf("%s: could not run the ostree tool", what);
 		tool_res_free(&res);
 		return -1;
 	}
 	if (res.rc != 0) {
-		fp_bar_finishf(&pb, 0, "failed");
+		fp_bar_dismiss(&pb);
 		log_tool_stderr(&res);
 		char* err = res.err;
 		if (err && *err) {
@@ -605,16 +606,15 @@ static void* pull_thread(void* arg) {
 	fp_bar_t pb = fp_bar_init(FPKG_MODULE, "", job->label, 100);
 	pull_bar_t s = {&pb, 0};
 	fp_bar_update(&pb, 0);
-	if (!fp_bar_pinned(&pb)) fpkg_infof("Started %s", job->label);
 	if (ostree_run_cb(argv, &res, transfer_progress_cb, &s, pull_bar_tick,
 			  &s) != 0) {
-		fp_bar_finishf(&pb, 0, "failed");
+		fp_bar_dismiss(&pb);
 		fpkg_errorf("%s: could not run the ostree tool", job->label);
 		job->rc = -1;
 		return NULL;
 	}
 	if (res.rc != 0) {
-		fp_bar_finishf(&pb, 0, "failed");
+		fp_bar_dismiss(&pb);
 		log_tool_stderr(&res);
 		char* err = res.err;
 		if (err && *err) {
@@ -627,9 +627,15 @@ static void* pull_thread(void* arg) {
 		}
 		job->rc = -1;
 	} else {
-		char done[700];
-		pull_done_msg(job->label, done, sizeof(done));
-		fp_bar_finishf(&pb, 1, "%s", done);
+		if (job->quiet)
+			// The transaction's "installed" line is the one report;
+			// this only takes the bar down.
+			fp_bar_dismiss(&pb);
+		else {
+			char done[700];
+			pull_done_msg(job->label, done, sizeof(done));
+			fp_bar_finishf(&pb, 1, "%s", done);
+		}
 		job->rc = 0;
 	}
 	tool_res_free(&res);
@@ -713,6 +719,7 @@ void pull_job_init(pull_job_t* job, const char* remote,
 	snprintf(lbl, sizeof(lbl), "Pulling %s", pull_name(refstr));
 	job->label = xstrdup(lbl);
 	job->rc = -1;
+	job->quiet = false;
 }
 void pull_jobs_free(pull_job_t* jobs, size_t n) {
 	assert(jobs != NULL || n == 0);

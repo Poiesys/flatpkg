@@ -728,6 +728,7 @@ typedef struct {
 	char* ref;
 	char* old_version;
 	char* new_version;
+	char* remote; // where this row's ref comes from, when known
 } flatpkg_change_t;
 
 typedef struct {
@@ -799,6 +800,9 @@ void changeset_add_reinstall(flatpkg_changeset_t* cs, const char* ref);
 // does not own (a standalone extension).
 void changeset_add_install(flatpkg_changeset_t* cs, const char* ref,
 			   const char* branch);
+// Name the remote for the row with this ref, for the changes table.
+void changeset_set_row_remote(flatpkg_changeset_t* cs, const char* ref,
+			      const char* remote);
 
 bool changeset_has_work(const flatpkg_changeset_t* cs);
 

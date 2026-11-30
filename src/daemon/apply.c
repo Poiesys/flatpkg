@@ -92,7 +92,10 @@ void install_extensions(const char* remote, const fpkg_ref_t* rt,
 				 refs[i].id, refs[i].arch,
 				 refs[i].branch ? refs[i].branch : "");
 			history_append("install", eref, NULL, refs[i].branch);
-			fpkg_okf("installed extension %s", refs[i].id);
+			fpkg_okf("installed extension %s%s%s", refs[i].id,
+				 refs[i].branch && *refs[i].branch ? ":"
+								  : "",
+				 refs[i].branch ? refs[i].branch : "");
 		}
 		ref_free(&refs[i]);
 	}
@@ -126,7 +129,10 @@ int ostree_install_extension_ref(const char* ref) {
 	}
 	if (!r.branch) r.branch = xstrdup("stable");
 	int rc = install_one(&r, "runtime", "extension", remote);
-	if (rc == 0) fpkg_okf("installed extension %s", r.id);
+	if (rc == 0)
+		fpkg_okf("installed extension %s%s%s", r.id,
+			 r.branch && *r.branch ? ":" : "",
+			 r.branch ? r.branch : "");
 	free(remote);
 	ref_free(&r);
 	return rc;
@@ -324,6 +330,9 @@ static void prefetch_installs(const flatpkg_changeset_t* cs, const char* remote,
 		char* rem = ir.remote ? xstrdup(ir.remote)
 				      : remote_for_ref(remote, c->ref);
 		pull_job_init(&jobs[n++], rem != NULL ? rem : remote, refstr);
+		// The transaction's "installed" line is the one result for this
+		// ref; a "Pulled" line here would report the same work twice.
+		jobs[n - 1].quiet = true;
 		free(rem);
 		ref_free(&ir);
 	}
@@ -351,6 +360,97 @@ static bool cs_ext_install_planned(const flatpkg_changeset_t* cs,
 			return true;
 	return false;
 }
+#define REMOVE_WORKERS 6
+
+// A deploy tree holds every branch of an id: the plan has one row per
+// branch, but only one removal may touch that tree.  Compare the type and
+// id, with the remote prefix ignored.
+static bool same_remove_target(const char* a, const char* b) {
+	char at[64], ai[256], bt[64], bi[256];
+
+	if (sscanf(ref_body(a), "%63[^/]/%255[^/]", at, ai) != 2) return false;
+	if (sscanf(ref_body(b), "%63[^/]/%255[^/]", bt, bi) != 2) return false;
+	return strcmp(at, bt) == 0 && strcmp(ai, bi) == 0;
+}
+
+typedef struct {
+	const char** refs;
+	const bool* skip;
+	size_t n, next;
+	pthread_mutex_t mu;
+	int* rc;
+	flatpkg_txn_t* txn;
+} remove_pool_t;
+
+static void* remove_worker(void* arg) {
+	remove_pool_t* p = arg;
+
+	for (;;) {
+		pthread_mutex_lock(&p->mu);
+		size_t i = p->next < p->n ? p->next++ : p->n;
+		pthread_mutex_unlock(&p->mu);
+		if (i >= p->n) break;
+		if (p->skip[i]) {
+			// Another row of the same id already removed the tree.
+			p->rc[i] = 0;
+			if (p->txn != NULL) {
+				pthread_mutex_lock(&p->mu);
+				flatpkg_txn_op(p->txn, "removing", p->refs[i]);
+				pthread_mutex_unlock(&p->mu);
+			}
+			continue;
+		}
+		if (fpkg_cancel_requested()) {
+			p->rc[i] = -1;
+			continue;
+		}
+		p->rc[i] = remove_deploy_ref(p->refs[i]) == 0 ? 0 : -1;
+		if (p->txn != NULL) {
+			pthread_mutex_lock(&p->mu);
+			flatpkg_txn_op(p->txn, "removing", p->refs[i]);
+			pthread_mutex_unlock(&p->mu);
+		}
+	}
+	return NULL;
+}
+
+// Removals touch unrelated trees, so run them side by side: each one's bar
+// gets its own row in the caller.  The shared tail of each removal (repo
+// prune, history, exports) is serialized inside remove_deploy_ref().
+static int parallel_remove(const char** refs, const bool* skip, size_t n,
+			   flatpkg_txn_t* txn) {
+	int* rc;
+	int bad = 0;
+
+	if (n == 0) return 0;
+	rc = calloc(n, sizeof(*rc));
+	if (rc == NULL) return -1;
+	remove_pool_t pool = {refs, skip, n, 0,
+			      PTHREAD_MUTEX_INITIALIZER, rc, txn};
+	if (n == 1) {
+		(void)remove_worker(&pool);
+	} else {
+		pthread_t tids[REMOVE_WORKERS];
+		size_t nworkers = n < REMOVE_WORKERS ? n : REMOVE_WORKERS;
+		size_t started = 0;
+		for (size_t i = 0; i < nworkers; i++) {
+			if (pthread_create(&tids[i], NULL, remove_worker,
+					   &pool) != 0) {
+				fpkg_warnf("pthread_create failed; removing the "
+					   "rest one at a time");
+				break;
+			}
+			started++;
+		}
+		if (started < nworkers) (void)remove_worker(&pool);
+		for (size_t i = 0; i < started; i++) pthread_join(tids[i], NULL);
+	}
+	for (size_t i = 0; i < n; i++)
+		if (rc[i] != 0) bad = -1;
+	free(rc);
+	return bad;
+}
+
 // Apply a confirmed changeset: pull in parallel, then one transaction over
 // every row.  The install plan and the solver's commit both come through
 // here, so an install and an upgrade reach the store the same way.
@@ -384,23 +484,44 @@ int changeset_apply(flatpkg_changeset_t* cs, const char* remote) {
 		flatpkg_change_t* c = &cs->items[i];
 		if (c->type == FP_CHANGE_KEEP || c->type == FP_CHANGE_NOOP)
 			continue;
+		if (c->type == FP_CHANGE_REMOVE) {
+			size_t n = 0;
+			const char** refs = calloc(cs->count - i,
+						   sizeof(*refs));
+			bool* skip = calloc(cs->count - i, sizeof(*skip));
+
+			if (refs == NULL || skip == NULL) {
+				free(refs);
+				free(skip);
+				fpkg_errorf("out of memory");
+				rc = -1;
+				break;
+			}
+			while (i + n < cs->count &&
+			       cs->items[i + n].type == FP_CHANGE_REMOVE) {
+				refs[n] = cs->items[i + n].ref;
+				for (size_t k = 0; k < n; k++)
+					if (same_remove_target(refs[k],
+							       refs[n])) {
+						skip[n] = true;
+						break;
+					}
+				n++;
+			}
+			if (parallel_remove(refs, skip, n, &txn) != 0) rc = -1;
+			free(skip);
+			free(refs);
+			i += n - 1;
+			continue;
+		}
 		const char* verb = "installing";
 		if (c->type == FP_CHANGE_UPGRADE) verb = "upgrading";
 		else if (c->type == FP_CHANGE_DOWNGRADE)
 			verb = "downgrading";
-		else if (c->type == FP_CHANGE_REMOVE)
-			verb = "removing";
 		else if (c->type == FP_CHANGE_REINSTALL)
 			verb = "reinstalling";
 		flatpkg_txn_op(&txn, verb, c->ref);
 
-		if (c->type == FP_CHANGE_REMOVE) {
-			if (remove_deploy_ref(c->ref) != 0) {
-				fpkg_errorf("remove %s failed", c->ref);
-				rc = -1;
-			}
-			continue;
-		}
 		if (c->type == FP_CHANGE_UPGRADE ||
 		    c->type == FP_CHANGE_DOWNGRADE ||
 		    c->type == FP_CHANGE_REINSTALL) {
@@ -472,7 +593,9 @@ int changeset_apply(flatpkg_changeset_t* cs, const char* remote) {
 		install_one(&ir, runtime_only ? "runtime" : "app",
 			    runtime_only ? "runtime" : "app", iremote);
 		if (deploy_exists(runtime_only ? "runtime" : "app", ir.id)) {
-			fpkg_okf("installed %s %s", ctype, ir.id);
+			fpkg_okf("installed %s %s%s%s", ctype, ir.id,
+				 ir.branch && *ir.branch ? ":" : "",
+				 ir.branch ? ir.branch : "");
 			history_append("install", c->ref, NULL, c->new_version);
 			if (runtime_only && !cs_ext_install_planned(cs, &ir)) {
 				// Expansion turned the runtime's extensions into rows; fall back to

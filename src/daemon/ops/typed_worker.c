@@ -879,6 +879,7 @@ static void changeset_rows_free(flatpkg_changeset_t* cs) {
 		free(cs->items[k].ref);
 		free(cs->items[k].old_version);
 		free(cs->items[k].new_version);
+		free(cs->items[k].remote);
 	}
 	free(cs->items);
 }
