@@ -108,7 +108,7 @@ jobs:
           # It draws on the off-screen compositor too, so it is also what the
           # visual guard's inventory holds.
           sudo flatpkg remote-add --if-not-exists flathub \
-              https://dl.flathub.org/repo/ || true
+              https://dl.flathub.org/repo/flathub.flatpakrepo || true
           sudo flatpkg install -y com.github.tchx84.Flatseal
 
           # The image is small and the toolchain plus a runtime with its
@@ -216,7 +216,7 @@ jobs:
           fi
 
           sudo flatpkg remote-add --if-not-exists flathub \
-              https://dl.flathub.org/repo/ || true
+              https://dl.flathub.org/repo/flathub.flatpakrepo || true
           sudo flatpkg install -y io.github.kolunmi.Bazaar
           sudo pkg clean -a -y || true
 

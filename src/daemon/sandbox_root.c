@@ -2724,6 +2724,15 @@ static int stage_time(sandbox_t* sb) {
 	return 0;
 }
 
+// A foreign lock is not ours to drop: the next launch must still see it.
+static bool lock_owned_by_caller(int dfd, const char* nm,
+				 const sandbox_plan_t* plan, struct stat* lst) {
+	if (fstatat(dfd, nm, lst, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISREG(lst->st_mode) || lst->st_uid != plan->uid)
+		return false;
+	return true;
+}
+
 // A killed launch leaves a PID lock in the app's private temp dir.  The next
 // one then reads it as another live instance, tries to talk to its socket and
 // exits instead of opening a window (Easy Effects does exactly this).  A
@@ -2754,9 +2763,7 @@ static void clear_dead_app_locks(const sandbox_plan_t* plan) {
 		ssize_t n;
 
 		if (nl <= 5 || strcmp(nm + nl - 5, ".lock") != 0) continue;
-		if (fstatat(dfd, nm, &lst, AT_SYMLINK_NOFOLLOW) != 0 ||
-		    !S_ISREG(lst.st_mode) || lst.st_uid != plan->uid)
-			continue;
+		if (!lock_owned_by_caller(dfd, nm, plan, &lst)) continue;
 		fd = openat(dfd, nm, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
 		if (fd < 0) continue;
 		n = read(fd, buf, sizeof(buf) - 1);

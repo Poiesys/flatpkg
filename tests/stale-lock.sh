@@ -31,13 +31,14 @@ carve_function '^static void clear_dead_app_locks\(' "$T/root.c" \
 	bug "clear_dead_app_locks() not found"
 carve_function '^static int stage_var\(' "$T/root.c" > "$T/var.inc" ||
 	bug "stage_var() not found"
+carve_function '^static bool lock_owned_by_caller\(' "$T/root.c" \
+	> "$T/owned.inc" ||
+	bug "lock_owned_by_caller() not found"
 
 check_clear() {
 	grep -q 'unlinkat(dfd, nm, 0)' "$1" || return 1
 	grep -q 'kill((pid_t)pid, 0) == -1' "$1" || return 1
 	grep -q 'errno == ESRCH' "$1" || return 1
-	grep -q 'S_ISREG(lst.st_mode)' "$1" || return 1
-	grep -q 'lst.st_uid != plan->uid' "$1" || return 1
 	grep -q 'st_ino == st.st_ino' "$1" || return 1
 	return 0
 }
@@ -46,6 +47,20 @@ check_clear "$T/clear.inc" ||
 sed 's/kill((pid_t)pid, 0) == -1/0/' "$T/clear.inc" > "$T/clear-plant.inc"
 cmp -s "$T/clear.inc" "$T/clear-plant.inc" && bug "the liveness plant was not applied"
 prove "a lock whose owner is never checked" check_clear "$T/clear-plant.inc"
+
+# The ownership refusal lives in the predicate so that every st_uid test is a
+# return inside the statement it guards (runtime-dir.sh reads them all).
+check_owner() {
+	grep -q 'S_ISREG(lst->st_mode)' "$1" || return 1
+	grep -q 'lst->st_uid != plan->uid' "$1" || return 1
+	grep -q 'return false' "$1" || return 1
+	return 0
+}
+check_owner "$T/owned.inc" ||
+	bug "a lock the caller does not own is not refused"
+sed 's/lst->st_uid != plan->uid/0/' "$T/owned.inc" > "$T/owned-plant.inc"
+cmp -s "$T/owned.inc" "$T/owned-plant.inc" && bug "the ownership plant was not applied"
+prove "a lock whose owner is never checked" check_owner "$T/owned-plant.inc"
 
 check_call() {
 	call=$(grep -n 'clear_dead_app_locks(plan);' "$1" | head -1 | cut -d: -f1)

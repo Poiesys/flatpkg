@@ -178,21 +178,12 @@ static int capture_child(pid_t pid, int outfd, int errfd, tool_res_t* res,
 			}
 		} else {
 			if (done[0] && done[1]) break;
-			// Quiet is not finished: ostree writes a remote's config after
-			// its last line, so returning here let a caller act on a
-			// half-run command (a --gpg-import raced with the config write
-			// and the import won).  Keep waiting - but a tool that neither
-			// prints nor exits is killed rather than hanging the caller.
-			if (++grace > 600) {
-				int status = 0;
-
-				(void)kill(pid, SIGKILL);
-				(void)waitpid(pid, &status, 0);
-				fpkg_errorf("a tool ran without output for two "
-					    "minutes; killed it");
-				res->rc = 124;
-				break;
-			}
+			// The child has exited, so its own writes are complete and
+			// its status is known.  A descendant holding the pipes open
+			// and silent must not fail the command; signalling a reaped
+			// pid could hit a recycled one.  Drain a little trailing
+			// output, then return with the child's status.
+			if (++grace > 10) break;
 		}
 
 		if (reaped && done[0] && done[1]) break;
