@@ -40,11 +40,13 @@ jobs:
         # libjail and libnv are part of the base system, and libostree is not
         # in the package repository: the tree carries it as an overlay port.
         # The VM ships no ports tree, so the recipe applies the port's own
-        # tarball, patches and configure arguments.  zig cc builds the
-        # Linux-ELF shims and the Linuxulator runs them, so the shim guards
-        # get a Linux base and module; python3 is what one of them generates
-        # its syscall table with, and git is what the distinfo guard lists the
-        # tree with.  xdg-dbus-proxy, wlmaker with its headless backend,
+        # tarball, patches and configure arguments.  The Linux-ELF shims
+        # are built by the FreeDesktop SDK inside flatpkg, so the recipe
+        # bootstraps the native build, starts the daemon and installs the
+        # SDK before `make shims`; the Linuxulator runs them, so the shim
+        # guards get a Linux base and module.  python3 is what one of them
+        # generates its syscall table with, and git is what the distinfo
+        # guard lists the tree with.  xdg-dbus-proxy, wlmaker with its headless backend,
         # Xwayland, grim and foot are what the portal and visual guards need
         # (wlmaker starts foot on its own).
         run: |
@@ -54,14 +56,17 @@ jobs:
           sudo kldload linux64 || true
           kldstat | grep -q 'linux64.ko' ||
             { echo "linux64 did not load" >&2; exit 1; }
-          sudo pkg install -y zig pkgconf dbus glib git gmake \
+          sudo pkg install -y pkgconf dbus glib git gmake \
             autoconf automake libtool bison gettext-runtime \
             libarchive libgpg-error gpgme libsoup3 e2fsprogs-core \
             python3 linux_base-rl9 valgrind \
             xdg-dbus-proxy wayland wlmaker xwayland grim foot
           sh scripts/ci-libostree.sh
-          make
-          sudo make install
+          # The SDK compiles the shims, but it cannot be installed until
+          # flatpkg itself runs.  Bootstrap the native half first, then come
+          # back for the shims once the daemon and SDK are in place.
+          make native
+          sudo make install-native
           # make install adds libflatpkg_shared.so after ci-libostree.sh last
           # ran ldconfig, so put the hints back for the daemon to load it.
           sudo /sbin/ldconfig -m /usr/local/lib || true
@@ -80,8 +85,10 @@ jobs:
           sudo sysctl 'security.mac.do.rules=uid='"$(id -u)"'>uid=*,gid=*,+gid=*'
           mdo -u root true ||
             { echo "mdo cannot reach root: mac_do is not set up" >&2; exit 1; }
-          # nullfs-duplicate.sh mounts as the user, which needs this.
+          # nullfs-duplicate.sh mounts as the user, and the shim compiler
+          # mounts the SDK in a rootless chroot.  Needs both sysctls.
           sudo sysctl vfs.usermount=1 || true
+          sudo sysctl security.bsd.unprivileged_chroot=1 || true
           sudo sysrc dbus_enable=YES
           sudo service dbus start
           sudo sysrc flatpkgd_enable=YES
@@ -104,11 +111,25 @@ jobs:
             exit 1
           fi
 
+          # The SDK builds the shims; it is a runtime, so `flatpkg install`
+          # now resolves it without --runtime.  The compiler mounts the SDK
+          # in a rootless chroot; the flatpkg group is only the fallback for
+          # `flatpak run` if the chroot sysctls are unavailable.
+          sudo flatpkg remote-add --if-not-exists flathub \
+              https://dl.flathub.org/repo/flathub.flatpakrepo || true
+          sdk_branch=$(sudo ostree remote refs flathub \
+              --repo=/var/db/flatpkg/repo 2>/dev/null |
+              sed -n 's|^flathub:runtime/org.freedesktop.Sdk/x86_64/||p' |
+              sort -V | tail -1)
+          [ -n "$sdk_branch" ] ||
+              { echo "no org.freedesktop.Sdk branch in flathub" >&2; exit 1; }
+          sudo flatpkg install -y "org.freedesktop.Sdk//$sdk_branch"
+          sudo -u "$(id -un)" -g flatpkg env PATH="$PATH" make shims
+          sudo make install-shims
+
           # The sanctioned app for sandbox-launch.sh and spawn-signal-scope.sh.
           # It draws on the off-screen compositor too, so it is also what the
           # visual guard's inventory holds.
-          sudo flatpkg remote-add --if-not-exists flathub \
-              https://dl.flathub.org/repo/flathub.flatpakrepo || true
           sudo flatpkg install -y com.github.tchx84.Flatseal
 
           # The image is small and the toolchain plus a runtime with its
@@ -183,13 +204,13 @@ jobs:
           sudo kldload linux64 || true
           kldstat | grep -q 'linux64.ko' ||
             { echo "linux64 did not load" >&2; exit 1; }
-          sudo pkg install -y zig pkgconf dbus glib git gmake \
+          sudo pkg install -y pkgconf dbus glib git gmake \
             autoconf automake libtool bison gettext-runtime \
             libarchive libgpg-error gpgme libsoup3 e2fsprogs-core \
             python3 linux_base-rl9 xdg-dbus-proxy
           sh scripts/ci-libostree.sh
-          make
-          sudo make install
+          make native
+          sudo make install-native
           sudo /sbin/ldconfig -m /usr/local/lib || true
 
           sudo pw groupadd flatpkg || true
@@ -198,6 +219,8 @@ jobs:
           sudo sysctl 'security.mac.do.rules=uid='"$(id -u)"'>uid=*,gid=*,+gid=*'
           mdo -u root true ||
             { echo "mdo cannot reach root: mac_do is not set up" >&2; exit 1; }
+          sudo sysctl vfs.usermount=1 || true
+          sudo sysctl security.bsd.unprivileged_chroot=1 || true
           sudo sysrc dbus_enable=YES
           sudo service dbus start
           sudo sysrc flatpkgd_enable=YES
@@ -217,6 +240,15 @@ jobs:
 
           sudo flatpkg remote-add --if-not-exists flathub \
               https://dl.flathub.org/repo/flathub.flatpakrepo || true
+          sdk_branch=$(sudo ostree remote refs flathub \
+              --repo=/var/db/flatpkg/repo 2>/dev/null |
+              sed -n 's|^flathub:runtime/org.freedesktop.Sdk/x86_64/||p' |
+              sort -V | tail -1)
+          [ -n "$sdk_branch" ] ||
+              { echo "no org.freedesktop.Sdk branch in flathub" >&2; exit 1; }
+          sudo flatpkg install -y "org.freedesktop.Sdk//$sdk_branch"
+          sudo -u "$(id -un)" -g flatpkg env PATH="$PATH" make shims
+          sudo make install-shims
           sudo flatpkg install -y io.github.kolunmi.Bazaar
           sudo pkg clean -a -y || true
 

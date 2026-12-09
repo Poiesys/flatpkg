@@ -101,6 +101,12 @@ Build the sandbox root, create a jail branded for Linux compatibility,
 and execute the app's
 .Cm command=
 inside it.
+A runtime has no
+.Cm command= ;
+pass
+.Fl -command
+to run a program from it, as in
+.Ql flatpak run --command=sh org.freedesktop.Sdk .
 Anything after
 .Fl Fl
 is passed through to the application as argv.
@@ -116,14 +122,20 @@ or the bare
 .Ql app.id//branch
 when the branch is
 .Ql stable .
+A ref that does not spell its kind is matched against the remote's
+applications and runtimes alike, as
+.Xr flatpak 1
+does; a name without a branch is matched fuzzily and confirmed first.
 Pulls the runtime the ref names and any extensions the ref asks for.
 The changeset is calculated, shown and confirmed before the store is
 touched.
 .Pp
 The options are
 .Bl -tag -width Ds -compact
+.It Fl -app
+Only match an application.
 .It Fl -runtime
-Treat the ref as a runtime rather than an application.
+Only match a runtime.
 .It Fl -no-pull
 Accepted for
 .Xr flatpak 1

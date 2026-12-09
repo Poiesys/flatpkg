@@ -2368,7 +2368,14 @@ static int stage_spawn_shim(sandbox_t* sb) {
 static int stage_app(sandbox_t* sb, const fp_metadata_t* meta) {
 	char p[PATH_MAX];
 	snprintf(p, sizeof(p), "%s/app", sb->jailroot);
-	if (m_nullfs(sb, sb->app_files_dir, p, true) != 0) return -1;
+	// A runtime run has no app tree to bind; /app is an empty writable dir,
+	// as flatpak gives `flatpak run --command=... RUNTIME`.
+	if (sb->runtime_only) {
+		if (m_tmpfs(sb, p) != 0) return -1;
+		if (chmod(p, 0755) != 0) return -1;
+	} else if (m_nullfs(sb, sb->app_files_dir, p, true) != 0) {
+		return -1;
+	}
 
 	if (fp_extensions_apply(meta, sb) != 0) return -1;
 	if (mount_extensions(sb) != 0) return -1;

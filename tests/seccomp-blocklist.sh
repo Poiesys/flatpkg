@@ -102,7 +102,7 @@ done
 
 bin=$(shim_build "$tmp/main.c" "$tmp/t" 2>/dev/null) || true
 if [ -z "$bin" ] || [ ! -x "$tmp/t" ]; then
-	echo "SKIP: cannot build the blocklist test (zig cc unavailable?)"
+	echo "SKIP: cannot build the blocklist test (SDK compiler unavailable?)"
 	exit 0
 fi
 

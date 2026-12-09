@@ -46,21 +46,6 @@ static bool ref_is_pinned(const char* s) {
 	return pinned;
 }
 
-// A flatpak Deploy names the kind in the ref (`app/...` or `runtime/...`),
-// while `flatpkg install` only has --runtime for a whole command.  A kind
-// prefix is the same statement, so read it instead of requiring the flag.
-static bool ref_names_runtime(const char* s) {
-	const char* body = s;
-	const char* colon;
-	const char* slash;
-
-	if (s == NULL) return false;
-	colon = strchr(s, ':');
-	slash = strchr(s, '/');
-	if (colon != NULL && (slash == NULL || colon < slash)) body = colon + 1;
-	return strncmp(body, "runtime/", 8) == 0;
-}
-
 // FLATPKG_FORWARD_FDS names descriptors to carry into the sandbox on those same
 // numbers. Mismatched numbers are refused, not dropped: silently losing one fails later.
 static int forward_targets(int* fds, size_t* nfds, char* list, size_t listsz) {
@@ -255,7 +240,8 @@ static bool typed_request(const cli_req_t* req, fp_req_t* out, char** owned,
 		out->u.local_ref_info.commit =
 			(char*)(req->commit != NULL ? req->commit : "");
 		out->u.local_ref_info.flags =
-			req->runtime ? FP_REF_RUNTIME : 0;
+			(req->app ? FP_REF_APP : 0) |
+			(req->runtime ? FP_REF_RUNTIME : 0);
 		return n >= 2;
 	}
 	case CMD_LIST_COMMITS:
@@ -692,19 +678,25 @@ static int typed_send_stdio(typed_ctx_t* c) {
 	return 0;
 }
 
-// A partial name or a missing branch is the caller's choice: the daemon
-// takes exact refs only, and the menu needs the terminal this process has.
+// A partial name, a missing branch, or a kind the request does not spell is
+// the caller's choice: the daemon takes exact refs only, and the menu needs
+// the terminal this process has.  A branch alone does not make the kind
+// known, so even a complete ref is looked up when it names none.
 static int typed_resolve_refs(typed_ctx_t* c) {
 	size_t n = c->req.nops;
 
 	for (size_t k = 0; k < n; k++) {
-		if (ref_is_pinned(c->req.ops[k])) {
-			c->refs[k] = c->req.ops[k];
+		const char* op = c->req.ops[k];
+		unsigned spelled = ref_kind_prefix(op);
+
+		if (ref_is_pinned(op) &&
+		    (spelled != 0 || c->req.app || c->req.runtime)) {
+			c->refs[k] = op;
 			continue;
 		}
-		c->ref_store[k] = ostree_resolve_install_request(
-			c->req.ops[k],
-			c->req.runtime || ref_names_runtime(c->req.ops[k]));
+		unsigned kinds = (c->req.app ? FPKG_REF_APP : 0u) |
+				 (c->req.runtime ? FPKG_REF_RUNTIME : 0u);
+		c->ref_store[k] = ostree_resolve_install_request(op, kinds);
 		if (c->ref_store[k] == NULL) return 1;
 		c->refs[k] = c->ref_store[k];
 		c->nresolved = k + 1;
@@ -1041,7 +1033,10 @@ static bool typed_plan_install(typed_ctx_t* c, int* status) {
 	size_t n = c->req.nops;
 
 	for (size_t k = 0; k < n; k++) {
-		kinds[k] = (c->req.runtime || ref_names_runtime(c->refs[k]))
+		unsigned spelled = ref_kind_prefix(c->refs[k]);
+
+		kinds[k] = (spelled != 0 ? spelled & FPKG_REF_RUNTIME
+					 : c->req.runtime)
 				   ? FLATPKG_DEP_KIND_RUNTIME
 				   : FLATPKG_DEP_KIND_APP;
 		commits[k] = c->req.commit;

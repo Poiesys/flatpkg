@@ -265,20 +265,26 @@ int fp_extensions_apply(const fp_metadata_t* app_meta, sandbox_t* sb) {
 		snprintf(rt_branch, sizeof(rt_branch), "%s", app_ref_branch);
 	}
 
-	for (size_t i = 0; i < app_meta->next_groups; i++) {
-		const fp_ext_group_t* g = &app_meta->ext_groups[i];
-		warn_extension_keys(g);
-		bool aexp = g->subdirectories || g->versions.count > 1;
-		if (aexp && g->versions.count > 0) {
-			for (size_t v = 0; v < g->versions.count; v++)
+	// A runtime run has no app: its own metadata is the runtime's, so the
+	// groups are mounted once under /usr, not again as app extensions.
+	if (!sb->runtime_only) {
+		for (size_t i = 0; i < app_meta->next_groups; i++) {
+			const fp_ext_group_t* g = &app_meta->ext_groups[i];
+			warn_extension_keys(g);
+			bool aexp = g->subdirectories || g->versions.count > 1;
+			if (aexp && g->versions.count > 0) {
+				for (size_t v = 0; v < g->versions.count; v++)
+					resolve_extension(sb, g, "/app",
+							  app_arch,
+							  g->versions.items[v],
+							  true);
+			} else {
 				resolve_extension(sb, g, "/app", app_arch,
-						  g->versions.items[v], true);
-		} else {
-			resolve_extension(sb, g, "/app", app_arch,
-					  g->version && *g->version
-						  ? g->version
-						  : app_branch,
-					  true);
+						  g->version && *g->version
+							  ? g->version
+							  : app_branch,
+						  true);
+			}
 		}
 	}
 	if (have_rmeta) {

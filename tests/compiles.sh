@@ -5,10 +5,17 @@
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
-command -v zig >/dev/null 2>&1 || {
-	echo "SKIP: zig not found; the suite does not require a toolchain"
+# The shims are compiled by the SDK's gcc in a temporary chroot, so the
+# scratch build needs a deployed SDK.  Probe the actual path once: a missing
+# SDK is a skip, not a build failure.
+probe=$(mktemp /tmp/.fpkg-linuxcc.XXXXXX.c) || exit 1
+printf 'int main(void) { return 0; }\n' > "$probe"
+if ! "$ROOT/scripts/linux-cc.sh" "${probe%.c}" "$probe" >/dev/null 2>&1; then
+	rm -f "$probe" "${probe%.c}"
+	echo "SKIP: no deployed SDK to compile the Linux shims"
 	exit 0
-}
+fi
+rm -f "$probe" "${probe%.c}"
 
 SCRATCH=$(mktemp -d /tmp/.fpkg-build.XXXXXX)
 trap 'rm -rf "$SCRATCH"' EXIT

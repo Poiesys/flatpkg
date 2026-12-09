@@ -111,8 +111,7 @@ int signalfd4(int fd, const sigset_t* mask, int flags) {
 	return r;
 }
 
-// The legacy 3-arg signalfd()
-__asm__(".symver signalfd, signalfd@@GLIBC_2.7");
+// The legacy 3-arg signalfd(); the version script assigns GLIBC_2.7.
 int signalfd(int fd, const sigset_t* mask, int flags) {
 	return signalfd4(fd, mask, flags);
 }
@@ -124,7 +123,7 @@ int signalfd(int fd, const sigset_t* mask, int flags) {
 #define SO_PEERPIDFD 77
 #endif
 
-__asm__(".symver getsockopt, getsockopt@@GLIBC_2.2.5");
+// The version script assigns GLIBC_2.2.5.
 int getsockopt(int s, int level, int optname, void* optval, socklen_t* optlen) {
 	static int (*real)(int, int, int, void*, socklen_t*);
 	int r;

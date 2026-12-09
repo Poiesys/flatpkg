@@ -131,12 +131,14 @@ static int install_match_cmp(const void* pa, const void* pb) {
 	return strcmp(a->ref, b->ref);
 }
 // flatpak install(1)'s branch-less resolution: fetch the summary, fuzzy-match
-// the id, let the user pick. Fills *out and *out_kind.
-static int resolve_install_ref(const char* remote, int runtime_only,
+// the id, let the user pick. Fills *out and *out_kind.  `kinds` is the union
+// of FPKG_REF_APP and FPKG_REF_RUNTIME; flatpak's default is both.
+static int resolve_install_ref(const char* remote, unsigned kinds,
 			       fpkg_ref_t* out, const char** out_kind,
 			       char*** srefs_out, size_t* nsrefs_out) {
 	*srefs_out = NULL;
 	*nsrefs_out = 0;
+	if (kinds == 0) kinds = FPKG_REF_APP | FPKG_REF_RUNTIME;
 
 	const remote_refs_t* rr =
 		remote_refs_cached(remote, "Looking for matches");
@@ -161,8 +163,11 @@ static int resolve_install_ref(const char* remote, int runtime_only,
 		bool is_runtime = strcmp(kind, "runtime") == 0;
 		// A summary also carries kinds that are not an installable ref for
 		// this lookup - NVIDIA publishes internal/<id>/<arch>/pinned next to
-		// the app - and without --runtime the answer is one app.
-		if (runtime_only ? !is_runtime : strcmp(kind, "app") != 0) continue;
+		// the app - so those are skipped whatever was asked for.
+		if (strcmp(kind, "app") != 0 && !is_runtime) continue;
+		if (is_runtime ? !(kinds & FPKG_REF_RUNTIME)
+			       : !(kinds & FPKG_REF_APP))
+			continue;
 
 		bool exact = strcmp(id, out->id) == 0;
 		if (exact) {
@@ -316,7 +321,7 @@ out:
 // Resolve an install request where the choice belongs: in the caller.
 // The daemon takes exact refs only, so a partial name or a missing
 // branch is a question, and only a terminal can answer it.
-char* ostree_resolve_install_request(const char* request, bool runtime_only) {
+char* ostree_resolve_install_request(const char* request, unsigned kinds) {
 	assert(request != NULL);
 	fpkg_ref_t r;
 	char* remote = NULL;
@@ -325,6 +330,14 @@ char* ostree_resolve_install_request(const char* request, bool runtime_only) {
 	char** unused = NULL;
 	size_t nunused = 0;
 	bool named_remote;
+	// A kind the request spells is the answer; `kinds` only fills in a
+	// request that does not say, and a missing one may be either (flatpak's
+	// default: `flatpak install org.freedesktop.Sdk` finds the runtime).
+	unsigned spelled = ref_kind_prefix(request);
+
+	if (spelled != 0)
+		kinds = spelled;
+	if (kinds == 0) kinds = FPKG_REF_APP | FPKG_REF_RUNTIME;
 
 	if (ref_parse(request, &r) != 0) {
 		fpkg_errorf("invalid ref '%s' (want [remote:]id[/arch][//branch]; "
@@ -355,23 +368,26 @@ char* ostree_resolve_install_request(const char* request, bool runtime_only) {
 			r.branch = xstrdup("stable");
 		}
 	}
-	if (resolve_install_ref(remote, runtime_only, &r, &kind, &unused,
+	if (resolve_install_ref(remote, kinds, &r, &kind, &unused,
 				&nunused) != 0) {
 		ref_free(&r);
 		free(remote);
 		return NULL;
 	}
+	// Keep the kind in the answer: the planner takes exact refs and would
+	// otherwise read a resolved runtime as an app.
 	if (r.arch != NULL && *r.arch != '\0') {
 		// With an arch the spelling is id/arch/branch; "//branch" only
 		// means "no arch" and would put a slash in the branch.
-		if (asprintf(&out, "%s%s%s/%s/%s",
+		if (asprintf(&out, "%s%s%s/%s/%s/%s",
 			     named_remote ? remote : "",
-			     named_remote ? ":" : "", r.id, r.arch,
+			     named_remote ? ":" : "", kind, r.id, r.arch,
 			     r.branch) < 0)
 			out = NULL;
 	} else {
-		if (asprintf(&out, "%s%s%s//%s", named_remote ? remote : "",
-			     named_remote ? ":" : "", r.id, r.branch) < 0)
+		if (asprintf(&out, "%s%s%s/%s//%s", named_remote ? remote : "",
+			     named_remote ? ":" : "", kind, r.id,
+			     r.branch) < 0)
 			out = NULL;
 	}
 	ref_free(&r);
@@ -718,17 +734,23 @@ void cmd_gl_drivers(void) {
 // `remote-info`: which ref the remote advertises for a request.  The match is
 // install's, against the named remote, and an ambiguous one is an error the
 // caller reports rather than a question nobody can answer mid-report.
-int remote_info_ref(const char* remote, const char* request, bool runtime_only,
-		    char* out, size_t outlen) {
+int remote_info_ref(const char* remote, const char* request, bool app,
+		    bool runtime, char* out, size_t outlen) {
 	fpkg_ref_t r;
 	const char* kind = NULL;
 	char** srefs = NULL;
 	size_t nsrefs = 0;
+	unsigned kinds = ref_kind_prefix(request);
 
 	if (remote == NULL || !remote_name_valid(remote)) return -1;
+	if (kinds == 0) {
+		kinds = (app ? FPKG_REF_APP : 0u) |
+			(runtime ? FPKG_REF_RUNTIME : 0u);
+		if (kinds == 0) kinds = FPKG_REF_APP | FPKG_REF_RUNTIME;
+	}
 	if (ref_parse(request, &r) != 0) return -1;
 	if (r.branch == NULL) r.branch = xstrdup("stable");
-	if (resolve_install_ref(remote, runtime_only, &r, &kind, &srefs,
+	if (resolve_install_ref(remote, kinds, &r, &kind, &srefs,
 				&nsrefs) != 0) {
 		ref_free(&r);
 		return -1;
@@ -1383,8 +1405,10 @@ static int install_req_prepare(const char* request, flatpkg_dep_kind_t kind,
 			size_t nunused = 0;
 			fpkg_span_t sp_resolve = fpkg_span_begin("resolve");
 			int resolve_rc = resolve_install_ref(
-				out->remote, out->is_runtime, r, &rkind, &unused,
-				&nunused);
+				out->remote,
+				out->is_runtime ? FPKG_REF_RUNTIME
+						: FPKG_REF_APP,
+				r, &rkind, &unused, &nunused);
 			fpkg_span_end(&sp_resolve);
 			if (resolve_rc != 0) {
 				install_req_free(out);
@@ -1673,6 +1697,11 @@ int ostree_plan_install(const char** requests, const char* const* commits,
 		goto out;
 	}
 	fpkg_span_end(&phase_solve);
+	for (size_t i = 0; i < n; i++)
+		install_req_add_row(&out->cs, &reqs[i], reinstall);
+	// After add_row: a runtime row the solver planned with the default
+	// branch has been rewritten to the branch the request resolved to, and
+	// its extension groups are published on that branch.
 	for (size_t i = 0; i < n; i++) {
 		expand_runtime_extensions(&out->cs, reqs[i].remote);
 		// The app's own runtime may already be installed; its extensions
@@ -1681,8 +1710,6 @@ int ostree_plan_install(const char** requests, const char* const* commits,
 			expand_one_runtime(&out->cs, reqs[i].remote,
 					   reqs[i].meta.runtime_ref);
 	}
-	for (size_t i = 0; i < n; i++)
-		install_req_add_row(&out->cs, &reqs[i], reinstall);
 
 	const char* table_remote = n == 1 ? reqs[0].remote : NULL;
 	changeset_show_full(&out->cs, table_remote);

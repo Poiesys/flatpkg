@@ -1,4 +1,7 @@
 PREFIX?=        /usr/local
+# bmake spells the build directory .CURDIR; GNU make predefines CURDIR, so the
+# fallback leaves it alone.
+CURDIR?=        $(.CURDIR)
 
 .DELETE_ON_ERROR:
 # Where flatpkgd listens.  Compile-time only (see FPKG_SOCKET in flatpkg.h);
@@ -72,10 +75,34 @@ RLIMIT_SHIM_SRC= src/rlimit_shim.c
 MADVISE_SHIM=     $(BUILD)/madvise_shim.so
 MADVISE_SHIM_SRC= src/madvise_shim.c
 
-.PHONY: all
-all: $(BIN_CLI) $(BIN_DAEMON) $(SHLIB) $(SHIM) $(SECCOMP_SHIM) $(DEVT_SHIM) \
-    $(MEMFD_SHIM) $(SYNC_SHIM) $(RLIMIT_SHIM) $(MADVISE_SHIM) $(MANPAGE) \
-    $(COMPLETION_FILES)
+# The shims are Linux ELFs.  The host has no x86_64 Linux cross compiler, so
+# scripts/linux-cc.sh mirrors the deployed FreeDesktop SDK as /usr in a
+# temporary chroot and compiles there.  That works rootlessly with
+# vfs.usermount=1 and security.bsd.unprivileged_chroot=1, and needs neither
+# the daemon nor root.  When the chroot cannot be made, it falls back to
+# `flatpak run`.  SDK_ROOT selects a deployed tree explicitly.
+SHIM_CC?=       $(CURDIR)/scripts/linux-cc.sh
+FLATPAK?=       flatpak
+FLATPAK_SDK?=   org.freedesktop.Sdk
+SDK_ROOT?=
+SHIM_CFLAGS=    -std=gnu11 -O2 -fPIC -include $(CURDIR)/scripts/glibc-compat.h
+SHIM_ENV=       FLATPAK="$(FLATPAK)" FLATPAK_SDK="$(FLATPAK_SDK)" \
+    SDK_ROOT="$(SDK_ROOT)"
+
+NATIVE=         $(BIN_CLI) $(BIN_DAEMON) $(SHLIB) $(MANPAGE) $(COMPLETION_FILES)
+SHIMS=          $(SHIM) $(SECCOMP_SHIM) $(DEVT_SHIM) $(MEMFD_SHIM) \
+    $(SYNC_SHIM) $(RLIMIT_SHIM) $(MADVISE_SHIM)
+SHIM_DEPS=      $(SHIM_SRC) $(SECCOMP_SRC) $(DEVT_SHIM_SRC) $(MEMFD_SHIM_SRC) \
+    $(SYNC_SHIM_SRC) $(RLIMIT_SHIM_SRC) $(MADVISE_SHIM_SRC) \
+    scripts/linux-cc.sh scripts/glibc-compat.h
+
+.PHONY: all native shims
+all: $(NATIVE) $(SHIMS)
+
+# The shims need a deployed SDK, not flatpkg itself.  A first install on a
+# clean host uses `native`, installs it, then fetches the SDK and runs `shims`.
+native: $(NATIVE)
+shims: $(SHIMS)
 
 
 # Shared library objects
@@ -384,35 +411,37 @@ $(OBJDIR)/daemon/systemhelper.o: src/daemon/systemhelper.c
 	$(CC) $(CFLAGS) $(NOENV) -MMD -MP -c -o $@ src/daemon/systemhelper.c
 
 # Shim rules
-$(DEVT_SHIM): $(DEVT_SHIM_SRC)
+$(DEVT_SHIM): $(DEVT_SHIM_SRC) scripts/linux-cc.sh scripts/glibc-compat.h
 	@mkdir -p $(BUILD)
-	/usr/local/bin/zig cc --target=x86_64-linux-gnu -shared -fPIC -O2 -pthread -o $@ $(DEVT_SHIM_SRC)
+	$(SHIM_ENV) $(SHIM_CC) $@ $(SHIM_CFLAGS) -shared -pthread $(DEVT_SHIM_SRC)
 
-$(MEMFD_SHIM): $(MEMFD_SHIM_SRC)
+$(MEMFD_SHIM): $(MEMFD_SHIM_SRC) scripts/linux-cc.sh scripts/glibc-compat.h
 	@mkdir -p $(BUILD)
-	/usr/local/bin/zig cc --target=x86_64-linux-gnu -shared -fPIC -O2 -o $@ $(MEMFD_SHIM_SRC)
+	$(SHIM_ENV) $(SHIM_CC) $@ $(SHIM_CFLAGS) -shared $(MEMFD_SHIM_SRC)
 
-$(SYNC_SHIM): $(SYNC_SHIM_SRC)
+$(SYNC_SHIM): $(SYNC_SHIM_SRC) scripts/linux-cc.sh scripts/glibc-compat.h
 	@mkdir -p $(BUILD)
-	/usr/local/bin/zig cc --target=x86_64-linux-gnu -shared -fPIC -O2 -o $@ $(SYNC_SHIM_SRC)
+	$(SHIM_ENV) $(SHIM_CC) $@ $(SHIM_CFLAGS) -shared $(SYNC_SHIM_SRC)
 
-$(RLIMIT_SHIM): $(RLIMIT_SHIM_SRC)
+$(RLIMIT_SHIM): $(RLIMIT_SHIM_SRC) scripts/linux-cc.sh scripts/glibc-compat.h
 	@mkdir -p $(BUILD)
-	/usr/local/bin/zig cc --target=x86_64-linux-gnu -shared -fPIC -O2 -o $@ \
-	    $(RLIMIT_SHIM_SRC)
+	$(SHIM_ENV) $(SHIM_CC) $@ $(SHIM_CFLAGS) -shared $(RLIMIT_SHIM_SRC)
 
-$(MADVISE_SHIM): $(MADVISE_SHIM_SRC)
+$(MADVISE_SHIM): $(MADVISE_SHIM_SRC) scripts/linux-cc.sh scripts/glibc-compat.h
 	@mkdir -p $(BUILD)
-	/usr/local/bin/zig cc --target=x86_64-linux-gnu -shared -fPIC -O2 -o $@ \
-	    $(MADVISE_SHIM_SRC)
+	$(SHIM_ENV) $(SHIM_CC) $@ $(SHIM_CFLAGS) -shared $(MADVISE_SHIM_SRC)
 
-$(SHIM): $(SHIM_SRC) src/signalfd_shim.map
-	/usr/local/bin/zig cc --target=x86_64-linux-gnu -O2 -fPIC -shared -o $@ \
-	    $(SHIM_SRC) -Wl,--version-script=src/signalfd_shim.map
+$(SHIM): $(SHIM_SRC) src/signalfd_shim.map scripts/linux-cc.sh \
+    scripts/glibc-compat.h
+	@mkdir -p $(BUILD)
+	$(SHIM_ENV) $(SHIM_CC) $@ $(SHIM_CFLAGS) -shared \
+	    -Wl,--version-script=src/signalfd_shim.map $(SHIM_SRC)
 
-$(SECCOMP_SHIM): $(SECCOMP_SRC) src/seccomp_shim.map
-	/usr/local/bin/zig cc --target=x86_64-linux-gnu -O2 -fPIC -shared -o $@ \
-	    $(SECCOMP_SRC) -Wl,--version-script=src/seccomp_shim.map
+$(SECCOMP_SHIM): $(SECCOMP_SRC) src/seccomp_shim.map scripts/linux-cc.sh \
+    scripts/glibc-compat.h
+	@mkdir -p $(BUILD)
+	$(SHIM_ENV) $(SHIM_CC) $@ $(SHIM_CFLAGS) -shared \
+	    -Wl,--version-script=src/seccomp_shim.map $(SECCOMP_SRC)
 
 # Dependency includes
 sinclude $(OBJDIR)/cli/dispatch.d
@@ -528,8 +557,9 @@ $(COMPLETIONS)/fish/flatpkgd.fish: $(BIN_CLI) Makefile
 	@mkdir -p $(@D)
 	$(BIN_CLI) complete fish flatpkgd > $@
 
-install: $(BIN_CLI) $(BIN_DAEMON) $(SHLIB) $(SHIM) $(SECCOMP_SHIM) $(DEVT_SHIM) $(MEMFD_SHIM) \
-    $(SYNC_SHIM) $(RLIMIT_SHIM) $(MADVISE_SHIM) $(MANPAGE) $(COMPLETION_FILES)
+install: install-native install-shims
+
+install-native: $(NATIVE)
 	install -d ${DESTDIR}${PREFIX}/sbin
 	install -o root -g wheel -m 0755 $(BIN_CLI) ${DESTDIR}${PREFIX}/sbin/flatpkg
 	install -o root -g wheel -m 0755 $(BIN_DAEMON) ${DESTDIR}${PREFIX}/sbin/flatpkgd
@@ -548,19 +578,6 @@ install: $(BIN_CLI) $(BIN_DAEMON) $(SHLIB) $(SHIM) $(SECCOMP_SHIM) $(DEVT_SHIM) 
 	chown root:wheel ${DESTDIR}${PREFIX}/etc/rc.d/flatpkgd
 	chmod 0755 ${DESTDIR}${PREFIX}/etc/rc.d/flatpkgd
 	install -d ${DESTDIR}${PREFIX}/lib/flatpkg
-	install -o root -g wheel -m 0644 $(SHIM) ${DESTDIR}${PREFIX}/lib/flatpkg/signalfd_shim.so
-	install -o root -g wheel -m 0644 $(SECCOMP_SHIM) \
-	    ${DESTDIR}${PREFIX}/lib/flatpkg/seccomp_shim.so
-	install -o root -g wheel -m 0644 $(DEVT_SHIM) \
-	    ${DESTDIR}${PREFIX}/lib/flatpkg/dmabuf_devt_shim.so
-	install -o root -g wheel -m 0644 $(MEMFD_SHIM) \
-	    ${DESTDIR}${PREFIX}/lib/flatpkg/memfd_shim.so
-	install -o root -g wheel -m 0644 $(SYNC_SHIM) \
-	    ${DESTDIR}${PREFIX}/lib/flatpkg/syncobj_shim.so
-	install -o root -g wheel -m 0644 $(RLIMIT_SHIM) \
-	    ${DESTDIR}${PREFIX}/lib/flatpkg/rlimit_shim.so
-	install -o root -g wheel -m 0644 $(MADVISE_SHIM) \
-	    ${DESTDIR}${PREFIX}/lib/flatpkg/madvise_shim.so
 	install -d ${DESTDIR}${PREFIX}/share/dbus-1/services
 	install -m 0644 scripts/org.freedesktop.portal.Flatpak.service \
 	    ${DESTDIR}${PREFIX}/share/dbus-1/services/
@@ -601,3 +618,30 @@ install: $(BIN_CLI) $(BIN_DAEMON) $(SHLIB) $(SHIM) $(SECCOMP_SHIM) $(DEVT_SHIM) 
 	    ${DESTDIR}${PREFIX}/share/fish/vendor_completions.d/flatpak.fish
 	install -m 0644 $(COMPLETIONS)/fish/flatpkgd.fish \
 	    ${DESTDIR}${PREFIX}/share/fish/vendor_completions.d/flatpkgd.fish
+
+install-shims:
+	@for s in $(SHIMS); do \
+	    [ -f "$$s" ] || { \
+	        echo "install-shims: $$s is missing; run 'make shims' as your user" >&2; \
+	        exit 1; \
+	    }; \
+	    for d in $(SHIM_DEPS); do \
+	        [ "$$d" -nt "$$s" ] || continue; \
+	        echo "install-shims: $$s is older than $$d; run 'make shims'" >&2; \
+	        exit 1; \
+	    done; \
+	done
+	install -d ${DESTDIR}${PREFIX}/lib/flatpkg
+	install -o root -g wheel -m 0644 $(SHIM) ${DESTDIR}${PREFIX}/lib/flatpkg/signalfd_shim.so
+	install -o root -g wheel -m 0644 $(SECCOMP_SHIM) \
+	    ${DESTDIR}${PREFIX}/lib/flatpkg/seccomp_shim.so
+	install -o root -g wheel -m 0644 $(DEVT_SHIM) \
+	    ${DESTDIR}${PREFIX}/lib/flatpkg/dmabuf_devt_shim.so
+	install -o root -g wheel -m 0644 $(MEMFD_SHIM) \
+	    ${DESTDIR}${PREFIX}/lib/flatpkg/memfd_shim.so
+	install -o root -g wheel -m 0644 $(SYNC_SHIM) \
+	    ${DESTDIR}${PREFIX}/lib/flatpkg/syncobj_shim.so
+	install -o root -g wheel -m 0644 $(RLIMIT_SHIM) \
+	    ${DESTDIR}${PREFIX}/lib/flatpkg/rlimit_shim.so
+	install -o root -g wheel -m 0644 $(MADVISE_SHIM) \
+	    ${DESTDIR}${PREFIX}/lib/flatpkg/madvise_shim.so

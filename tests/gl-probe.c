@@ -11,8 +11,8 @@
  *     shim exists for) and for X11 (the escape hatch, which matches
  *     devices by fd instead of dev_t)
  *
- * Everything is dlopen'd, so this links against nothing but libc and can
- * be cross-compiled with `zig cc --target=x86_64-linux-gnu`, then run
+ * Everything is dlopen'd, so this links against nothing but libc.  Build it
+ * with scripts/linux-cc.sh (the SDK's gcc in a temporary chroot), then run it
  * inside a sandbox via
  *   flatpak run --command=<path-inside-the-sandbox> APP
  *

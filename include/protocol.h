@@ -74,8 +74,10 @@ typedef enum {
 	FP_REQ_REMOTE_LIST = 30,    // {}: the configured remotes
 	FP_REQ_SEARCH = 31,	    // {text}: refs matching text
 	FP_REQ_LIST_COMMITS = 32,   // {ref}: deploys kept for rollback
-// FP_REQ_LOCAL_REF_INFO flags
+// FP_REQ_LOCAL_REF_INFO flags.  Neither set means either kind, as upstream
+// flatpak's default lookup does.
 #define FP_REF_RUNTIME 1u
+#define FP_REF_APP 2u
 } fp_req_type_t;
 
 // FP_REQ_CLIENT_STATE flags.  Without WRITE the request is a read.

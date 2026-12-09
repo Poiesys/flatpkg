@@ -101,9 +101,24 @@ int cmd_run(const char* app_id, char* const extra_argv[],
 
 	sandbox_t sb;
 	fp_metadata_t meta;
-	char run_id[256];
-	if (ostree_ref_id(app_id, run_id, sizeof(run_id)) == 0) app_id = run_id;
-	if (store_resolve(app_id, &sb, &meta) != 0) {
+	// The bare id names the sandbox and its logs; the lookup keeps the arch
+	// and branch the ref spelled, so `run app//branch` picks that deploy.
+	char run_id[256], lookup[600];
+	fpkg_ref_t rr;
+	if (ref_parse(app_id, &rr) == 0) {
+		snprintf(run_id, sizeof(run_id), "%s", rr.id);
+		if (rr.branch != NULL && *rr.branch != '\0')
+			snprintf(lookup, sizeof(lookup), "%s/%s/%s", rr.id,
+				 rr.arch, rr.branch);
+		else
+			snprintf(lookup, sizeof(lookup), "%s/%s", rr.id,
+				 rr.arch);
+		ref_free(&rr);
+		app_id = run_id;
+	} else {
+		snprintf(lookup, sizeof(lookup), "%s", app_id);
+	}
+	if (store_resolve(lookup, &sb, &meta) != 0) {
 		fpkg_errorf("'%s' is not installed; use "
 			    "'flatpkg install %s' first",
 			    app_id, app_id);
@@ -113,6 +128,16 @@ int cmd_run(const char* app_id, char* const extra_argv[],
 	if (opts->command) {
 		free(meta.command);
 		meta.command = strdup(opts->command);
+	}
+	if (sb.runtime_only && (meta.command == NULL || *meta.command == '\0')) {
+		fpkg_errorf("'%s' is a runtime; pass --command to run a program "
+			    "from it",
+			    sb.app_id);
+		fp_metadata_free(&meta);
+		free(sb.app_id);
+		free(sb.app_files_dir);
+		free(sb.runtime_dir);
+		return 1;
 	}
 
 	check_deploy_ref(&sb, opts);

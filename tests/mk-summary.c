@@ -27,7 +27,7 @@
  * (see CHANGES.md round 20; $(ay) is a bytestring literal, GVariant text
  * for the ay arguments.)
  *
- * Build: zig cc -O2 $(pkg-config --cflags glib-2.0) -o build/mk-summary \
+ * Build: cc -O2 $(pkg-config --cflags glib-2.0) -o build/mk-summary \
  *            tests/mk-summary.c $(pkg-config --libs glib-2.0)
  */
 #include <glib.h>

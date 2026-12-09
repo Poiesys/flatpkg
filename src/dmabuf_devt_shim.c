@@ -12,6 +12,12 @@
 #define TRACE_ENV "FLATPKG_DEVT_SHIM_TRACE"
 #define MAX_ENTRIES 8
 
+static unsigned long long parse_dec(const char* s) {
+	unsigned long long v = 0;
+	while (*s >= '0' && *s <= '9') v = v * 10 + (unsigned)(*s++ - '0');
+	return v;
+}
+
 struct devt_entry {
 	unsigned long long host;   // FreeBSD dev_t, as advertised
 	unsigned long long client; // what the client's stat() sees
@@ -53,8 +59,7 @@ static void load_map(void) {
 				memcpy(path, p, plen);
 				path[plen] = '\0';
 				if (stat(path, &st) == 0) {
-					entries[n_entries].host =
-						strtoull(colon + 1, NULL, 10);
+					entries[n_entries].host = parse_dec(colon + 1);
 					entries[n_entries].client =
 						(unsigned long long)st.st_rdev;
 					n_entries++;

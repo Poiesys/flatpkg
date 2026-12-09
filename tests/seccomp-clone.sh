@@ -73,12 +73,12 @@ int main(void)
 }
 EOF
 
-# Built for the same target as the shim itself (an x86_64-linux-gnu ELF to be
-# LD_PRELOADed into).  Skips rather than fails if the toolchain is unavailable,
-# so the guard is not a build-dependency for the suite.
-if ! zig cc --target=x86_64-linux-gnu -O2 -o "$tmp/t" "$tmp/t.c" 2>/dev/null
+# Built for the same target as the shim itself (an x86_64 Linux ELF to be
+# LD_PRELOADed into).  Skips rather than fails if the SDK compiler is
+# unavailable, so the guard is not a build-dependency for the suite.
+if ! "$ROOT/scripts/linux-cc.sh" "$tmp/t" -O2 "$tmp/t.c" 2>/dev/null
 then
-    echo "SKIP: cannot build the test program (zig cc unavailable?)"
+    echo "SKIP: cannot build the test program (SDK compiler unavailable?)"
     exit 0
 fi
 

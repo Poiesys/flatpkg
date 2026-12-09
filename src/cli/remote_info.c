@@ -67,8 +67,9 @@ int cmd_remote_info_print(const char* ref, const char* commit,
 }
 
 int cmd_remote_info(const char* remote, const char* request, const char* arch,
-		    const char* commit, bool runtime, bool show_ref,
-		    bool show_commit, bool show_metadata, bool show_parent) {
+		    const char* commit, bool app, bool runtime,
+		    bool show_ref, bool show_commit, bool show_metadata,
+		    bool show_parent) {
 	if (!remote_name_valid(remote) || !ostree_remote_exists(remote)) {
 		fpkg_errorf("no remote named '%s'", remote);
 		return 1;
@@ -78,7 +79,7 @@ int cmd_remote_info(const char* remote, const char* request, const char* arch,
 	snprintf(req, sizeof(req), "%s%s%s", request,
 		 arch != NULL && *arch != '\0' ? "/" : "",
 		 arch != NULL ? arch : "");
-	if (remote_info_ref(remote, req, runtime, ref, sizeof(ref)) != 0) {
+	if (remote_info_ref(remote, req, app, runtime, ref, sizeof(ref)) != 0) {
 		fpkg_errorf("nothing matches %s in remote %s", request,
 			    remote);
 		return 1;

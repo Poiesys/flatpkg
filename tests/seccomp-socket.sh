@@ -65,7 +65,7 @@ int main(void)
 EOF
 
 bin=$(shim_build "$tmp/t.c" "$tmp/t") || {
-	echo "SKIP: cannot build the test program (zig cc unavailable?)"
+	echo "SKIP: cannot build the test program (SDK compiler unavailable?)"
 	exit 0
 }
 

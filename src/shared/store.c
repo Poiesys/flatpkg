@@ -414,6 +414,41 @@ static int resolve_runtime_deploy(const fp_metadata_t* meta, char* rt_files_out,
 	return 0;
 }
 
+// A runtime can be run like an SDK: its metadata has no [Application] group,
+// so it is parsed without one and the command must come from --command.
+static int resolve_runtime_run(const char* id, const char* arch,
+			       const char* branch, sandbox_t* sb_out,
+			       fp_metadata_t* meta_out) {
+	char active[PATH_MAX] = "";
+	if (branch[0]) {
+		snprintf(active, sizeof(active), "%s/runtime/%s/%s/%s/active",
+			 store_root(), id, arch[0] ? arch : "x86_64", branch);
+		struct stat st;
+		if (stat(active, &st) != 0 || !S_ISDIR(st.st_mode))
+			active[0] = '\0';
+	}
+	if (!active[0] && branch[0] == '\0') {
+		char component[PATH_MAX];
+		snprintf(component, sizeof(component), "runtime/%s", id);
+		find_active_dir(store_root(), component, NULL, active,
+				sizeof(active));
+	}
+	if (!active[0]) return -1;
+
+	char meta_path[PATH_MAX], files_path[PATH_MAX];
+	snprintf(meta_path, sizeof(meta_path), "%s/metadata", active);
+	snprintf(files_path, sizeof(files_path), "%s/files", active);
+	if (fp_metadata_parse_any(meta_path, meta_out) != 0) return -1;
+	if (meta_out->app_id == NULL) meta_out->app_id = xstrdup(id);
+
+	memset(sb_out, 0, sizeof(*sb_out));
+	sb_out->app_id = xstrdup(id);
+	sb_out->app_files_dir = xstrdup(files_path);
+	sb_out->runtime_dir = xstrdup(files_path);
+	sb_out->runtime_only = true;
+	return 0;
+}
+
 int store_resolve(const char* app_id, sandbox_t* sb_out,
 		  fp_metadata_t* meta_out) {
 	assert(app_id != NULL);
@@ -475,8 +510,10 @@ int store_resolve(const char* app_id, sandbox_t* sb_out,
 
 	FILE* pf = fopen(pointer_path, "r");
 	if (!pf) {
-		fpkg_errorf("unknown app '%s' (try: flatpkg list, or "
-			    "flatpkg install %s)",
+		if (resolve_runtime_run(id, arch, branch, sb_out, meta_out) == 0)
+			return 0;
+		fpkg_errorf("unknown app or runtime '%s' (try: flatpkg list, "
+			    "or flatpkg install %s)",
 			    id, id);
 		return -1;
 	}

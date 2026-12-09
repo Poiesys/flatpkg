@@ -1002,7 +1002,7 @@ typedef struct {
 
 static int local_ref_info_as_caller(wctx_t* c, const char* remote,
 				    const char* ref, const char* commit,
-				    bool runtime, char out_ref[512],
+				    unsigned kinds, char out_ref[512],
 				    char out_commit[65], char** out_metadata,
 				    char** out_error) {
 	int fds[2];
@@ -1031,7 +1031,7 @@ static int local_ref_info_as_caller(wctx_t* c, const char* remote,
 		    setgid(c->gid) != 0 || setuid(c->uid) != 0)
 			_exit(127);
 		int rc = fp_repo_local_ref_info(store_root(), remote, ref, commit,
-						runtime, r, cm, &md, &er);
+						kinds, r, cm, &md, &er);
 		size_t mdlen = md != NULL ? strlen(md) : 0;
 		size_t erlen = er != NULL ? strlen(er) : 0;
 
@@ -1111,12 +1111,16 @@ static void local_ref_info_request(wctx_t* c, uint32_t id,
 	const char* remote = nz(r->u.local_ref_info.remote);
 	const char* ref = nz(r->u.local_ref_info.ref);
 	const char* commit = nz(r->u.local_ref_info.commit);
-	bool runtime =
-		(r->u.local_ref_info.flags & FP_REF_RUNTIME) != 0;
+	unsigned kinds = 0;
 	char out_ref[512], out_commit[65];
 	char* metadata = NULL;
 	char* error = NULL;
 	fp_event_t ev;
+
+	if ((r->u.local_ref_info.flags & FP_REF_APP) != 0)
+		kinds |= FPKG_REF_APP;
+	if ((r->u.local_ref_info.flags & FP_REF_RUNTIME) != 0)
+		kinds |= FPKG_REF_RUNTIME;
 
 	if (remote == NULL || !remote_name_valid(remote) || ref == NULL ||
 	    *ref == '\0') {
@@ -1125,7 +1129,7 @@ static void local_ref_info_request(wctx_t* c, uint32_t id,
 	}
 	// The repository is named by the client through a file:// remote, and
 	// its metadata is hostile: read it as the caller, never as root.
-	if (local_ref_info_as_caller(c, remote, ref, commit, runtime, out_ref,
+	if (local_ref_info_as_caller(c, remote, ref, commit, kinds, out_ref,
 				     out_commit, &metadata, &error) != 0) {
 		ack_err(c, id, FP_E_INVALID,
 			error != NULL ? error : "local ref lookup failed");

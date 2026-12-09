@@ -1,7 +1,7 @@
 #!/bin/sh
 # shimtest.sh - shared harness for the LD_PRELOAD shim guards.  Sourced, never run:
-# `shim_require_fresh` fails on a stale shim, `shim_build <cfile>` skips without the
-# toolchain, `shim_run` loads it and `shim_run_plain` is the control.
+# `shim_require_fresh` fails on a stale shim, `shim_build <cfile> <out>` skips without
+# the SDK compiler, `shim_run` loads it and `shim_run_plain` is the control.
 
 SHIMTEST_ROOT=${SHIMTEST_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 SHIMTEST_SHIM=$SHIMTEST_ROOT/build/seccomp_shim.so
@@ -24,7 +24,7 @@ shim_require_fresh() {
 shim_build() {
 	src=$1
 	out=$2
-	zig cc --target=x86_64-linux-gnu -O2 -o "$out" "$src" \
+	"$SHIMTEST_ROOT/scripts/linux-cc.sh" "$out" -O2 "$src" \
 	    2>/dev/null || return 1
 	printf '%s' "$out"
 }

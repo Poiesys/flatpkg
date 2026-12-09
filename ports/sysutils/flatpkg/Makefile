@@ -20,10 +20,11 @@ LIB_DEPENDS=	libglib-2.0.so:devel/glib20 \
 RUN_DEPENDS=	${LOCALBASE}/bin/dbus-daemon:devel/dbus \
 		${LOCALBASE}/bin/xdg-dbus-proxy:devel/xdg-dbus-proxy
 
-# The seven LD_PRELOAD shims are Linux ELFs, so they must be cross-compiled.
-# The port runs `make`, not `zig build`: `USES=zig` would take over do-build
-# and do-install, so zig is a plain build dependency.
-BUILD_DEPENDS=	zig:lang/zig
+# The seven LD_PRELOAD shims are Linux ELFs compiled by org.freedesktop.Sdk
+# inside flatpkg (scripts/linux-cc.sh).  That needs flatpkg itself installed
+# and the SDK deployed, which a clean package jail does not have; the source
+# bootstrap is `make native`, install, `flatpkg install org.freedesktop.Sdk`,
+# then `make`.  There is deliberately no cross-compiler dependency.
 USES=		gmake
 SHEBANG_FILES=	scripts/*.sh
 

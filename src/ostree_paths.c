@@ -116,6 +116,18 @@ static bool ref_kind_word(const char* s) {
 	return strcmp(s, "app") == 0 || strcmp(s, "runtime") == 0 ||
 	       strcmp(s, "extension") == 0;
 }
+// Read before ref_parse() strips the prefix: a remote name may contain no
+// slash, so the colon is the boundary and `remote:runtime/X` says runtime.
+unsigned ref_kind_prefix(const char* s) {
+	assert(s != NULL);
+	const char* body = s;
+	const char* colon = strchr(s, ':');
+	const char* slash = strchr(s, '/');
+	if (colon != NULL && (slash == NULL || colon < slash)) body = colon + 1;
+	if (strncmp(body, "app/", 4) == 0) return FPKG_REF_APP;
+	if (strncmp(body, "runtime/", 8) == 0) return FPKG_REF_RUNTIME;
+	return 0;
+}
 int ref_parse(const char* s, fpkg_ref_t* out) {
 	assert(s != NULL);
 	assert(out != NULL);

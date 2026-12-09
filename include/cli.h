@@ -41,6 +41,7 @@ typedef struct {
 
 	bool assume_yes;
 	bool rdepends;
+	bool app;
 	bool runtime;
 	bool prune;
 	bool available;

@@ -531,11 +531,11 @@ if [ "$have_run" -eq 1 ]; then
 	# Forwarded descriptors: the portal's Spawn hands them to the app on the numbers
 	# it names (FLATPKG_FORWARD_FDS).  A Linux reader built for the runtime's loader reads fd 9, so
 	# is about the descriptor the app holds, not about the request.
-	if command -v zig >/dev/null 2>&1; then
+	if [ -x "$ROOT/scripts/linux-cc.sh" ]; then
 		printf '#include <unistd.h>\nint main(void){char b[64];ssize_t n=read(9,b,sizeof b);if(n<=0)return 1;return write(1,b,(size_t)n)==n?0:3;}\n' \
 			> "$tmp/readfd.c"
-		if zig cc --target=x86_64-linux-gnu \
-			-o "$tmp/readfd" "$tmp/readfd.c" > "$tmp/zig.log" 2>&1; then
+		if "$ROOT/scripts/linux-cc.sh" "$tmp/readfd" \
+			"$tmp/readfd.c" > "$tmp/linux-cc.log" 2>&1; then
 			mdo cp "$tmp/readfd" "$ap/files/bin/readfd"
 			mdo chmod 755 "$ap/files/bin/readfd"
 			printf 'through fd 9\n' > "$tmp/fd9"
@@ -566,16 +566,16 @@ if [ "$have_run" -eq 1 ]; then
 			grep -q "FLATPKG_FORWARD_FDS" "$tmp/fwd.err" ||
 				note "run with an unopened forwarded descriptor gave no reason"
 		else
-			echo "NOTE: zig could not build the fd reader; forwarding was not exercised"
+			echo "NOTE: the SDK compiler could not build the fd reader; forwarding was not exercised"
 		fi
 	else
-		echo "NOTE: no zig; forwarded descriptors were not exercised"
+		echo "NOTE: no SDK compiler; forwarded descriptors were not exercised"
 	fi
 
 	# A client that disconnects mid-run must end the app: the worker watches the
 	# control socket and turns EOF into the run's termination.  The sleeper prints its
 	# own pid, so the case watches the process rather than an exit status.
-	if command -v zig >/dev/null 2>&1; then
+	if [ -x "$ROOT/scripts/linux-cc.sh" ]; then
 		cat > "$tmp/sleeper.c" <<'EOF'
 #include <stdio.h>
 #include <unistd.h>
@@ -585,8 +585,8 @@ int main(void) {
 	for (;;) pause();
 }
 EOF
-		if zig cc --target=x86_64-linux-gnu \
-			-o "$tmp/sleeper" "$tmp/sleeper.c" >"$tmp/zig-sleeper.log" 2>&1; then
+		if "$ROOT/scripts/linux-cc.sh" "$tmp/sleeper" \
+			"$tmp/sleeper.c" >"$tmp/linux-cc-sleeper.log" 2>&1; then
 			mdo cp "$tmp/sleeper" "$ap/files/bin/sleeper"
 			mdo chmod 755 "$ap/files/bin/sleeper"
 			NO_COLOR=1 TERM=dumb "$bin" run --command=sleeper \
@@ -625,7 +625,7 @@ EOF
 	# caller's terminal is relayed to it.  The probe reports what the app holds - a
 	# terminal, the caller's size, a device that is not the caller's own.  "flood N" writes
 	# N KiB and exits at once ('#' only: letters also occur in the scratch dir's name).
-	if command -v zig >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+	if [ -x "$ROOT/scripts/linux-cc.sh" ] && command -v python3 >/dev/null 2>&1; then
 		cat > "$tmp/ttyprobe.c" <<'EOF'
 #include <stdio.h>
 #include <stdlib.h>
@@ -672,8 +672,8 @@ int main(int argc, char **argv) {
 	return strcmp(b, "five") == 0 ? 5 : 0;
 }
 EOF
-		if zig cc --target=x86_64-linux-gnu \
-			-o "$tmp/ttyprobe" "$tmp/ttyprobe.c" > "$tmp/zig.log" 2>&1; then
+		if "$ROOT/scripts/linux-cc.sh" "$tmp/ttyprobe" \
+			"$tmp/ttyprobe.c" > "$tmp/linux-cc.log" 2>&1; then
 			mdo cp "$tmp/ttyprobe" "$ap/files/bin/ttyprobe" ||
 				note "could not install ttyprobe into the app"
 			mdo chmod 755 "$ap/files/bin/ttyprobe"
@@ -958,10 +958,10 @@ EOF
 			exec 7>&-
 			wait "$holder" 2> /dev/null || true
 		else
-			echo "NOTE: zig could not build the terminal probe; run on a terminal was not exercised"
+			echo "NOTE: the SDK compiler could not build the terminal probe; run on a terminal was not exercised"
 		fi
 	else
-		echo "NOTE: no zig or python3; run on a terminal was not exercised"
+		echo "NOTE: no SDK compiler or python3; run on a terminal was not exercised"
 	fi
 else
 	echo "NOTE: no /compat/linux (or running as root); run was not exercised"

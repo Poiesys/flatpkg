@@ -188,7 +188,8 @@ static const char* const no_simulate[] = {
 static const cli_opt_t no_opts[] = {NO_OPT};
 
 static const cli_opt_t install_opts[] = {
-	FLAG(OPT_RUNTIME, "--runtime", 0, "Treat each REF as a runtime"),
+	FLAG(OPT_APP, "--app", 0, "Only match applications"),
+	FLAG(OPT_RUNTIME, "--runtime", 0, "Only match runtimes"),
 	FLAG(OPT_YES, "--assumeyes", 'y', "Do not ask for confirmation"),
 	FLAG(OPT_NONINTERACTIVE, "--noninteractive", 0, "Same as --assumeyes"),
 	VALUE(OPT_COMMIT, "--commit", 0, "HASH", "Install this commit"),
@@ -287,10 +288,8 @@ static const cli_opt_t info_opts[] = {
 static const cli_opt_t remote_info_opts[] = {
 	FLAG(OPT_CACHED, "--cached", 0,
 	     "Prefer locally cached information, which may be stale"),
-	FLAG(OPT_RUNTIME, "--runtime", 0,
-	     "Assume REF is a runtime if it does not say"),
-	FLAG(OPT_APP, "--app", 0,
-	     "Assume REF is an app if it does not say"),
+	FLAG(OPT_APP, "--app", 0, "Only match applications"),
+	FLAG(OPT_RUNTIME, "--runtime", 0, "Only match runtimes"),
 	VALUE(OPT_INFO_ARCH, "--arch", 0, "ARCH",
 	      "The architecture to look for, if the ref does not say"),
 	VALUE(OPT_COMMIT, "--commit", 0, "COMMIT",
@@ -622,11 +621,13 @@ static const cli_cmd_t commands[] = {
 	 0, CLI_CMD_LOCAL},
 
 	{CMD_RUN, "run", NULL, G_RUN,
-	 "Build a jail from the runtime and run the application",
+	 "Build a jail from the runtime and run an app or a runtime",
 	 "APP-ID [ARGUMENTS...]",
 	 "Build a jail around the application and run it; with the daemon up "
-	 "it runs as the calling user. Options go before APP-ID. Everything "
-	 "after APP-ID, or after --, is the application's own.\n"
+	 "it runs as the calling user. A runtime id runs with --command, as "
+	 "in `flatpkg run --command=sh org.freedesktop.Sdk`. Options go before "
+	 "APP-ID. Everything after APP-ID, or after --, is the application's "
+	 "own.\n"
 	 "These are the per-launch grants. The rest of an application's "
 	 "permissions are persistent: set them once with `flatpkg override`.",
 	 run_opts, 1, 1, CLI_CMD_TAIL},
@@ -2073,6 +2074,9 @@ static int apply_opt(cli_req_t* r, int id, const char* v) {
 		break;
 	case OPT_RDEPENDS:
 		r->rdepends = true;
+		break;
+	case OPT_APP:
+		r->app = true;
 		break;
 	case OPT_RUNTIME:
 		r->runtime = true;

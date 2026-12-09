@@ -189,8 +189,8 @@ char* summary_ref_metadata_text(const char* remote,
 				       const char* refstr);
 char* summary_ref_commit(const char* remote, const char* refstr);
 char* remote_for_ref(const char* prefer, const char* ref);
-int remote_info_ref(const char* remote, const char* request, bool runtime_only,
-		    char* out, size_t outlen);
+int remote_info_ref(const char* remote, const char* request, bool app,
+		    bool runtime, char* out, size_t outlen);
 const char* ref_body(const char* ref);
 void prefetched_clear(void);
 void related_refs_for_metadata(const fp_metadata_t* meta,

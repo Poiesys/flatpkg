@@ -369,6 +369,9 @@ typedef struct {
 	char* app_id;
 	char* runtime_dir;
 	char* app_files_dir;
+	// `flatpak run --command=... RUNTIME`: there is no app tree, so /app is
+	// an empty tmpfs and only the runtime's own extension groups apply.
+	bool runtime_only;
 	char* jailroot;
 	int jid;
 	int devfs_ruleset;
@@ -632,7 +635,7 @@ int cmd_remote_info_print(const char* ref, const char* commit,
 			  const char* body, bool show_ref, bool show_commit,
 			  bool show_metadata, bool show_parent);
 int cmd_remote_info(const char* remote, const char* request, const char* arch,
-		    const char* commit, bool runtime, bool show_ref,
+		    const char* commit, bool app, bool runtime, bool show_ref,
 		    bool show_commit, bool show_metadata, bool show_parent);
 // The GL drivers flatpak would consider active on this host, one per line.
 void cmd_gl_drivers(void);
@@ -958,10 +961,17 @@ extern idset_t g_closure;
 void idset_add(idset_t* s, const char* id);
 bool idset_has(const idset_t* s, const char* id);
 int ref_parse(const char* s, fpkg_ref_t* out);
+// The kind a ref spells in front of its id (`app/`, `runtime/`), before
+// ref_parse() strips it, or 0 when it does not say.
+#define FPKG_REF_APP 1u
+#define FPKG_REF_RUNTIME 2u
+unsigned ref_kind_prefix(const char* s);
 // True when `path` is the store root or under it once canonicalized.
 bool store_path_contained(const char* path);
-// Resolve a partial name for the CLI; returns "[remote:]id[/arch]//branch" or NULL.
-char* ostree_resolve_install_request(const char* request, bool runtime_only);
+// Resolve a partial name for the CLI; returns "[remote:]kind/id/arch/branch"
+// or NULL.  `kinds` is the union of FPKG_REF_APP and FPKG_REF_RUNTIME (0 is
+// both); a kind the ref spells wins over it.
+char* ostree_resolve_install_request(const char* request, unsigned kinds);
 // Fetch one ref's commit and metadata text for a client-side plan.
 int ostree_fetch_ref_metadata(const char* remote, const char* request,
 			      char** commit_out, char** meta_out);

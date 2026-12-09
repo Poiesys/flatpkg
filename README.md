@@ -30,12 +30,29 @@ reimplement OSTree. For distribution it drives the **real `ostree`** (see ports 
   cd ports/sysutils/flatpkg
   make install</code></pre>
 
+  The port builds the Linux shims in a chroot from an already deployed
+  `org.freedesktop.Sdk` (set `SDK_ROOT` to its `active` directory), so a clean
+  host should use the source bootstrap below instead.
+
   </details>
 
   <details>
   <summary>Installing from the project's makefile</summary>
 
-  <pre><code>make install</code></pre>
+  <pre><code>sh scripts/bootstrap.sh          # rootless SDK fetch, then sudo install
+  sh scripts/bootstrap.sh system   # root daemon and system store instead</code></pre>
+
+  The Linux shims are compiled by `org.freedesktop.Sdk` in a temporary chroot
+  that mirrors the SDK as `/usr`; the compiler runs as you, not root.  That
+  needs two sysctls, which the bootstrap script sets:
+  <pre><code>sudo sysctl vfs.usermount=1 security.bsd.unprivileged_chroot=1</code></pre>
+
+  Once the SDK is deployed, the build is the ordinary:
+  <pre><code>make
+  sudo make install</code></pre>
+
+  Without those sysctls the compiler falls back to `flatpak run`, which needs
+  the system installation and its daemon instead.
 
   </details>
 

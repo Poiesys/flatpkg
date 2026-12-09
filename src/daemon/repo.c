@@ -20,11 +20,11 @@ static void set_error(char** out_error, const char* what, const GError* err) {
 		*out_error = xstrdup(what);
 }
 
-static bool ref_matches(const char* ref, const char* want, bool runtime) {
+static bool ref_matches(const char* ref, const char* want, unsigned kinds) {
 	const char* type_end = strchr(ref, '/');
 	const char* id, *id_end, *arch, *arch_end, *branch;
 	const char* w;
-	bool is_rt, w_rt;
+	bool is_rt;
 	size_t n;
 
 	if (type_end == NULL) return false;
@@ -40,16 +40,18 @@ static bool ref_matches(const char* ref, const char* want, bool runtime) {
 	branch = arch_end + 1;
 	if (*branch == '\0' || strchr(branch, '/') != NULL) return false;
 
+	// A kind the request spells wins over the flags, and a request that
+	// names none matches either (upstream flatpak's default).
 	w = want;
-	w_rt = runtime;
-	if (strncmp(w, "app/", 4) == 0) {
-		w_rt = false;
-		w += 4;
-	} else if (strncmp(w, "runtime/", 8) == 0) {
-		w_rt = true;
-		w += 8;
+	unsigned spelled = ref_kind_prefix(w);
+	if (spelled != 0) {
+		kinds = spelled;
+		if (spelled & FPKG_REF_APP) w += 4;
+		else w += 8;
 	}
-	if (is_rt != w_rt) return false;
+	if (kinds == 0) kinds = FPKG_REF_APP | FPKG_REF_RUNTIME;
+	if (is_rt ? !(kinds & FPKG_REF_RUNTIME) : !(kinds & FPKG_REF_APP))
+		return false;
 	const char* w_slash = strchr(w, '/');
 	n = w_slash != NULL ? (size_t)(w_slash - w) : strlen(w);
 	if (n == 0 || n != (size_t)(id_end - id) || strncmp(id, w, n) != 0)
@@ -107,7 +109,7 @@ out:
 }
 
 int fp_repo_local_ref_info(const char* store, const char* remote,
-			   const char* ref, const char* commit, bool runtime,
+			   const char* ref, const char* commit, unsigned kinds,
 			   char out_ref[512], char out_commit[65],
 			   char** out_metadata, char** out_error) {
 	GError* err = NULL;
@@ -167,7 +169,7 @@ int fp_repo_local_ref_info(const char* store, const char* remote,
 	gpointer k, v;
 	g_hash_table_iter_init(&it, refs);
 	while (g_hash_table_iter_next(&it, &k, &v))
-		if (ref_matches((const char*)k, ref, runtime)) {
+		if (ref_matches((const char*)k, ref, kinds)) {
 			match = k;
 			break;
 		}
