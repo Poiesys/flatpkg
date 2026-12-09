@@ -97,14 +97,16 @@ static void store_repair_ownership(void) {
 
 	char owner[32];
 	snprintf(owner, sizeof(owner), "0:%u", (unsigned)g->gr_gid);
-	char* recursive[] = {"/usr/sbin/chown", "-R", owner,
+	char* recursive[] = {"/usr/sbin/chown",
+			     "-R",
+			     owner,
 			     (char*)FLATPKG_STORE_DIR "/app",
 			     (char*)FLATPKG_STORE_DIR "/extension",
 			     (char*)FLATPKG_STORE_DIR "/runtime",
 			     (char*)FLATPKG_STORE_DIR "/keys",
-			     (char*)FLATPKG_STORE_DIR "/world", NULL};
-	char* top[] = {"/usr/sbin/chown", owner,
-		       (char*)FLATPKG_STORE_DIR,
+			     (char*)FLATPKG_STORE_DIR "/world",
+			     NULL};
+	char* top[] = {"/usr/sbin/chown", owner, (char*)FLATPKG_STORE_DIR,
 		       (char*)FLATPKG_STORE_DIR "/repo", NULL};
 
 	(void)setsid();
@@ -142,10 +144,10 @@ int daemon_main(bool user) {
 		fpkg_errorf("daemon must run as root");
 		return 1;
 	}
-	// Children have to be waitable: the daemon's own helpers - the base devfs
-	// rulesets, the store repair, the ruleset sweep - read an exit status,
-	// and with SIGCHLD ignored waitpid() answers ECHILD and every one of them
-	// "fails".  Workers are reaped in the loop below instead.
+	// Children have to be waitable: the daemon's own helpers - the base
+	// devfs rulesets, the store repair, the ruleset sweep - read an exit
+	// status, and with SIGCHLD ignored waitpid() answers ECHILD and every
+	// one of them "fails".  Workers are reaped in the loop below instead.
 	(void)signal(SIGCHLD, SIG_DFL);
 	(void)signal(SIGPIPE, SIG_IGN);
 	(void)signal(SIGHUP, SIG_IGN);
@@ -181,9 +183,10 @@ int daemon_main(bool user) {
 			if (lstat(dir, &st) != 0 || !S_ISDIR(st.st_mode) ||
 			    st.st_uid != getuid() ||
 			    (st.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
-				fpkg_errorf("the user socket directory %s is "
-					    "not this user's own 0700 directory",
-					    dir);
+				fpkg_errorf(
+					"the user socket directory %s is "
+					"not this user's own 0700 directory",
+					dir);
 				return 1;
 			}
 		}
@@ -267,8 +270,7 @@ int daemon_main(bool user) {
 		int n;
 
 		// Every worker is this process's child: reap them here.
-		while (waitpid(-1, NULL, WNOHANG) > 0)
-			;
+		while (waitpid(-1, NULL, WNOHANG) > 0);
 		n = 1 + broker_pollfds(pfd + 1, BUS_MAX_PEERS);
 		pfd[0].fd = lfd;
 		pfd[0].events = POLLIN;
@@ -295,9 +297,8 @@ int daemon_main(bool user) {
 			close(conn);
 			continue;
 		}
-		bool allowed = g_user
-				       ? (uid == geteuid() && gid == getegid())
-				       : group_allowed(uid);
+		bool allowed = g_user ? (uid == geteuid() && gid == getegid())
+				      : group_allowed(uid);
 		if (!allowed) {
 			fpkg_errorf("denied uid=%u=%u: not the owner of "
 				    "this user installation",
@@ -319,19 +320,20 @@ int daemon_main(bool user) {
 				    "this user)",
 				    (unsigned)uid, broker_peer_count(),
 				    broker_peer_count_uid(uid));
-			typed_refuse(conn, broker_peer_count() >= BUS_MAX_PEERS
-						   ? "the daemon is serving as "
-						     "many connections as it can"
-						   : "this user is holding as "
-						     "many connections as it "
-						     "may");
+			typed_refuse(conn,
+				     broker_peer_count() >= BUS_MAX_PEERS
+					     ? "the daemon is serving as "
+					       "many connections as it can"
+					     : "this user is holding as "
+					       "many connections as it "
+					       "may");
 			close(conn);
 			continue;
 		}
 		{
-			// A connection that sends half a frame and sleeps holds a
-			// root worker; the timeout only lasts until HELLO, so a
-			// subscribed client can then idle.
+			// A connection that sends half a frame and sleeps holds
+			// a root worker; the timeout only lasts until HELLO, so
+			// a subscribed client can then idle.
 			struct timeval tv = {120, 0};
 
 			(void)setsockopt(conn, SOL_SOCKET, SO_RCVTIMEO, &tv,

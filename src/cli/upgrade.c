@@ -42,8 +42,8 @@ static void restrict_to_refs(flatpkg_changeset_t* cs,
 
 // Upgrade policy in the caller: solve the world, keep only the named refs
 // when asked, show the table.  The prompt and the commit are the CLI's.
-int ostree_plan_upgrade(unsigned flags, const char* const* refs,
-			size_t nrefs, fpkg_plan_t* out) {
+int ostree_plan_upgrade(unsigned flags, const char* const* refs, size_t nrefs,
+			fpkg_plan_t* out) {
 	assert(out != NULL);
 	memset(out, 0, sizeof(*out));
 	if (world_load(&out->world) != 0) return -1;

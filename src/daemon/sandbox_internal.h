@@ -33,7 +33,6 @@ struct drm_version_local {
 };
 #define DRM_IOCTL_VERSION_LOCAL _IOWR('d', 0x00, struct drm_version_local)
 
-
 #define LD_SO_CACHE_KEEP 4
 
 typedef struct {

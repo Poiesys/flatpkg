@@ -1,7 +1,7 @@
-/* protocol-test.c - harness for src/shared/protocol.c, driven by tests/protocol.sh
- * with the sanitizers when the compiler has them.  A frame is one nvlist sent
- * with nvlist_send(), and the decoder runs as root on bytes an unprivileged
- * process chose. */
+/* protocol-test.c - harness for src/shared/protocol.c, driven by
+ * tests/protocol.sh with the sanitizers when the compiler has them.  A frame is
+ * one nvlist sent with nvlist_send(), and the decoder runs as root on bytes an
+ * unprivileged process chose. */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
@@ -20,14 +20,14 @@
 #include "../include/protocol.h"
 
 static int failures;
-#define CHECK(cond, ...)                                                      \
-	do {                                                                  \
-		if (!(cond)) {                                                \
-			failures++;                                           \
-			printf("FAIL line %d: %s - ", __LINE__, #cond);       \
-			printf(__VA_ARGS__);                                  \
-			printf("\n");                                         \
-		}                                                             \
+#define CHECK(cond, ...)                                                       \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			failures++;                                            \
+			printf("FAIL line %d: %s - ", __LINE__, #cond);        \
+			printf(__VA_ARGS__);                                   \
+			printf("\n");                                          \
+		}                                                              \
 	} while (0)
 
 typedef struct {
@@ -83,67 +83,112 @@ static void build_corpus(void) {
 	char* fsrm[] = {"host"};
 	char* envs[] = {"WAYLAND_DISPLAY=wayland-0"};
 	fp_change_row_t rows[] = {
-	    {FP_APPLY_INSTALL, refs[0], "1.0", "1.1"},
-	    {FP_APPLY_REMOVE, refs[1], "2.0", NULL},
+		{FP_APPLY_INSTALL, refs[0], "1.0", "1.1"},
+		{FP_APPLY_REMOVE, refs[1], "2.0", NULL},
 	};
 	char* prefetch_refs[] = {refs[0]};
 	char* decl[] = {"world"};
 	fp_req_t rq[] = {
-	    {.type = FP_REQ_HELLO, .u.hello = {FP_PROTO_VERSION, "test-client"}},
-	    {.type = FP_REQ_SUBSCRIBE, .u.sub = {"op/42"}},
-	    {.type = FP_REQ_UNSUBSCRIBE, .u.sub = {"store"}},
-	    {.type = FP_REQ_CANCEL, .u.cancel = {0x1122334455667788ull}},
-	    {.type = FP_REQ_RUN,
-	     .u.run = {"org.example.App", args, 2, "app-cmd", "stable", "x86_64",
-		       FP_RUN_DEVEL | FP_RUN_DIE_WITH_PARENT, socks, 2, NULL, 0,
-		       shares, 1, fsadd, 1, fsrm, 1, envs, 1, "3,9"}},
-	    {.type = FP_REQ_ENV, .u.env = {envs, 1}},
-	    {.type = FP_REQ_STDIO, .u.stdio = {FP_STDIO_FDS}},
-	    {.type = FP_REQ_INSTALL_BUNDLE, .u.bundle = {0}},
-	    {.type = FP_REQ_APPLY, .u.apply = {0, "flathub", rows, 2}},
-	    {.type = FP_REQ_PREFETCH,
-	     .u.prefetch = {"flathub", prefetch_refs, 1}},
-	    {.type = FP_REQ_LOCAL_REF_INFO,
-	     .u.local_ref_info = {"local", refs[0], "", FP_REF_RUNTIME}},
-	    {.type = FP_REQ_REMOTE_LIST},
-	    {.type = FP_REQ_SEARCH, .u.search = {"gedit"}},
-	    {.type = FP_REQ_LIST_COMMITS, .u.list_commits = {refs[0]}},
-	    {.type = FP_REQ_CLIENT_STATE,
-	     .u.client_state = {FP_CLIENT_STATE_WRITE, "world",
-				"app/org.example.App/x86_64/stable\n"}},
-	    {.type = FP_REQ_CLIENT_DECLARE, .u.client_declare = {decl, 1}},
+		{.type = FP_REQ_HELLO,
+		 .u.hello = {FP_PROTO_VERSION, "test-client"}},
+		{.type = FP_REQ_SUBSCRIBE, .u.sub = {"op/42"}},
+		{.type = FP_REQ_UNSUBSCRIBE, .u.sub = {"store"}},
+		{.type = FP_REQ_CANCEL, .u.cancel = {0x1122334455667788ull}},
+		{.type = FP_REQ_RUN,
+		 .u.run = {"org.example.App",
+			   args,
+			   2,
+			   "app-cmd",
+			   "stable",
+			   "x86_64",
+			   FP_RUN_DEVEL | FP_RUN_DIE_WITH_PARENT,
+			   socks,
+			   2,
+			   NULL,
+			   0,
+			   shares,
+			   1,
+			   fsadd,
+			   1,
+			   fsrm,
+			   1,
+			   envs,
+			   1,
+			   "3,9"}},
+		{.type = FP_REQ_ENV, .u.env = {envs, 1}},
+		{.type = FP_REQ_STDIO, .u.stdio = {FP_STDIO_FDS}},
+		{.type = FP_REQ_INSTALL_BUNDLE, .u.bundle = {0}},
+		{.type = FP_REQ_APPLY, .u.apply = {0, "flathub", rows, 2}},
+		{.type = FP_REQ_PREFETCH,
+		 .u.prefetch = {"flathub", prefetch_refs, 1}},
+		{.type = FP_REQ_LOCAL_REF_INFO,
+		 .u.local_ref_info = {"local", refs[0], "", FP_REF_RUNTIME}},
+		{.type = FP_REQ_REMOTE_LIST},
+		{.type = FP_REQ_SEARCH, .u.search = {"gedit"}},
+		{.type = FP_REQ_LIST_COMMITS, .u.list_commits = {refs[0]}},
+		{.type = FP_REQ_CLIENT_STATE,
+		 .u.client_state = {FP_CLIENT_STATE_WRITE, "world",
+				    "app/org.example.App/x86_64/stable\n"}},
+		{.type = FP_REQ_CLIENT_DECLARE, .u.client_declare = {decl, 1}},
 	};
 	fp_ack_t ak[] = {
-	    {.type = FP_ACK_OK, .op_id = 7},
-	    {.type = FP_ACK_ERR, .code = FP_E_DENIED, .message = "not in group"},
+		{.type = FP_ACK_OK, .op_id = 7},
+		{.type = FP_ACK_ERR,
+		 .code = FP_E_DENIED,
+		 .message = "not in group"},
 	};
 	char* tbl_hdr[] = {"ID", "Operation", NULL};
 	char* tbl_cells[] = {"app.A", "Install", "app.B", "Remove", NULL};
 	fp_event_t ev[] = {
-	    {.type = FP_EV_OP_STARTED, .topic = "op/7", .op_id = 7,
-	     .u.started = {3, "install org.example.App"}},
-	    {.type = FP_EV_OP_PROGRESS, .topic = "op/7", .op_id = 7,
-	     .u.progress = {"fetch", 1024, 1u << 20}},
-	    {.type = FP_EV_OP_STATE, .topic = "op/7", .op_id = 7,
-	     .u.state = {"deploying"}},
-	    {.type = FP_EV_OP_LOG, .topic = "op/7", .op_id = 7,
-	     .u.log = {2, "ostree", "pulled 12 objects"}},
-	    {.type = FP_EV_OP_FINISHED, .topic = "op/7", .op_id = 7,
-	     .u.finished = {0, ""}},
-	    {.type = FP_EV_OP_TABLE, .topic = "op/7", .op_id = 7,
-	     .u.table = {2, 2, tbl_hdr, tbl_cells}},
-	    {.type = FP_EV_META, .topic = "op/7", .op_id = 7,
-	     .u.meta = {refs[0], "0123456789abcdef", "[Application]\n"}},
-	    {.type = FP_EV_STORE_CHANGED, .topic = "store", .op_id = 0,
-	     .u.store = {"install", refs[0]}},
-	    {.type = FP_EV_REMOTE_CHANGED, .topic = "remote", .op_id = 0,
-	     .u.remote = {"flathub"}},
-	    {.type = FP_EV_INSTANCE_STARTED, .topic = "instance/app", .op_id = 0,
-	     .u.instance = {"org.example.App"}},
-	    {.type = FP_EV_INSTANCE_EXITED, .topic = "instance/app", .op_id = 0,
-	     .u.instance = {"org.example.App"}},
-	    {.type = FP_EV_CLIENT_STATE, .topic = "op/1", .op_id = 1,
-	     .u.client_state = {"world", "app/org.example.App/x86_64/stable\n"}},
+		{.type = FP_EV_OP_STARTED,
+		 .topic = "op/7",
+		 .op_id = 7,
+		 .u.started = {3, "install org.example.App"}},
+		{.type = FP_EV_OP_PROGRESS,
+		 .topic = "op/7",
+		 .op_id = 7,
+		 .u.progress = {"fetch", 1024, 1u << 20}},
+		{.type = FP_EV_OP_STATE,
+		 .topic = "op/7",
+		 .op_id = 7,
+		 .u.state = {"deploying"}},
+		{.type = FP_EV_OP_LOG,
+		 .topic = "op/7",
+		 .op_id = 7,
+		 .u.log = {2, "ostree", "pulled 12 objects"}},
+		{.type = FP_EV_OP_FINISHED,
+		 .topic = "op/7",
+		 .op_id = 7,
+		 .u.finished = {0, ""}},
+		{.type = FP_EV_OP_TABLE,
+		 .topic = "op/7",
+		 .op_id = 7,
+		 .u.table = {2, 2, tbl_hdr, tbl_cells}},
+		{.type = FP_EV_META,
+		 .topic = "op/7",
+		 .op_id = 7,
+		 .u.meta = {refs[0], "0123456789abcdef", "[Application]\n"}},
+		{.type = FP_EV_STORE_CHANGED,
+		 .topic = "store",
+		 .op_id = 0,
+		 .u.store = {"install", refs[0]}},
+		{.type = FP_EV_REMOTE_CHANGED,
+		 .topic = "remote",
+		 .op_id = 0,
+		 .u.remote = {"flathub"}},
+		{.type = FP_EV_INSTANCE_STARTED,
+		 .topic = "instance/app",
+		 .op_id = 0,
+		 .u.instance = {"org.example.App"}},
+		{.type = FP_EV_INSTANCE_EXITED,
+		 .topic = "instance/app",
+		 .op_id = 0,
+		 .u.instance = {"org.example.App"}},
+		{.type = FP_EV_CLIENT_STATE,
+		 .topic = "op/1",
+		 .op_id = 1,
+		 .u.client_state = {"world",
+				    "app/org.example.App/x86_64/stable\n"}},
 	};
 	uint32_t id = 100;
 
@@ -151,7 +196,8 @@ static void build_corpus(void) {
 		add_req(id++, &rq[i]);
 	for (size_t i = 0; i < sizeof(ak) / sizeof(ak[0]); i++)
 		add_ack(id++, &ak[i]);
-	for (size_t i = 0; i < sizeof(ev) / sizeof(ev[0]) && ncorpus < MAXFR; i++)
+	for (size_t i = 0; i < sizeof(ev) / sizeof(ev[0]) && ncorpus < MAXFR;
+	     i++)
 		add_event((uint32_t)i, &ev[i]);
 }
 
@@ -195,14 +241,15 @@ static void test_roundtrip(void) {
 		size_t len = 0;
 
 		CHECK(nvlist_exists_number(corpus[i].nvl, "kind") &&
-			  nvlist_get_number(corpus[i].nvl, "kind") ==
-			      corpus[i].kind,
+			      nvlist_get_number(corpus[i].nvl, "kind") ==
+				      corpus[i].kind,
 		      "frame %d kind", i);
 		kind = (uint32_t)nvlist_get_number(corpus[i].nvl, "kind");
 		type = (uint32_t)nvlist_get_number(corpus[i].nvl, "type");
 		CHECK(kind == corpus[i].kind && type == corpus[i].type,
 		      "frame %d envelope", i);
-		CHECK(decode_any(corpus[i].nvl) == FP_P_OK, "frame %d decodes", i);
+		CHECK(decode_any(corpus[i].nvl) == FP_P_OK, "frame %d decodes",
+		      i);
 		/* The wire is the packed nvlist: pack, unpack, decode. */
 		blob = nvlist_pack(corpus[i].nvl, &len);
 		CHECK(blob != NULL, "frame %d packs", i);
@@ -211,8 +258,8 @@ static void test_roundtrip(void) {
 		free(blob);
 		CHECK(copy != NULL, "frame %d unpacks", i);
 		if (copy != NULL) {
-			CHECK(decode_any(copy) == FP_P_OK, "frame %d re-decodes",
-			      i);
+			CHECK(decode_any(copy) == FP_P_OK,
+			      "frame %d re-decodes", i);
 			nvlist_destroy(copy);
 		}
 	}
@@ -221,38 +268,38 @@ static void test_roundtrip(void) {
 	fp_req_t r;
 	f = corpus_of(FP_FRAME_REQUEST, FP_REQ_CANCEL);
 	CHECK(f != NULL && fp_req_decode(f->nvl, NULL, &r) == FP_P_OK &&
-		  r.u.cancel.op_id == 0x1122334455667788ull,
+		      r.u.cancel.op_id == 0x1122334455667788ull,
 	      "u64 survives");
 	if (f != NULL) fp_req_free(&r);
 	f = corpus_of(FP_FRAME_REQUEST, FP_REQ_RUN);
 	CHECK(f != NULL && fp_req_decode(f->nvl, NULL, &r) == FP_P_OK &&
-		  strcmp(r.u.run.app_id, "org.example.App") == 0 &&
-		  r.u.run.nargs == 2 &&
-		  strcmp(r.u.run.args[1], "file name") == 0 &&
-		  r.u.run.flags == (FP_RUN_DEVEL | FP_RUN_DIE_WITH_PARENT) &&
-		  r.u.run.nsockets == 2 &&
-		  strcmp(r.u.run.sockets[1], "!wayland") == 0 &&
-		  r.u.run.ndevices == 0 && r.u.run.nshares == 1 &&
-		  r.u.run.nfs_add == 1 && r.u.run.nfs_remove == 1 &&
-		  r.u.run.nenvs == 1 &&
-		  strcmp(r.u.run.forward, "3,9") == 0,
+		      strcmp(r.u.run.app_id, "org.example.App") == 0 &&
+		      r.u.run.nargs == 2 &&
+		      strcmp(r.u.run.args[1], "file name") == 0 &&
+		      r.u.run.flags ==
+			      (FP_RUN_DEVEL | FP_RUN_DIE_WITH_PARENT) &&
+		      r.u.run.nsockets == 2 &&
+		      strcmp(r.u.run.sockets[1], "!wayland") == 0 &&
+		      r.u.run.ndevices == 0 && r.u.run.nshares == 1 &&
+		      r.u.run.nfs_add == 1 && r.u.run.nfs_remove == 1 &&
+		      r.u.run.nenvs == 1 && strcmp(r.u.run.forward, "3,9") == 0,
 	      "RUN fields");
 	if (f != NULL) fp_req_free(&r);
 	f = corpus_of(FP_FRAME_REQUEST, FP_REQ_APPLY);
 	CHECK(f != NULL && fp_req_decode(f->nvl, NULL, &r) == FP_P_OK &&
-		  r.u.apply.nrows == 2 &&
-		  strcmp(r.u.apply.rows[0].ref, "app/org.example.App/x86_64/stable") ==
-		      0 &&
-		  strcmp(r.u.apply.rows[0].old_version, "1.0") == 0 &&
-		  strcmp(r.u.apply.rows[1].new_version, "") == 0,
+		      r.u.apply.nrows == 2 &&
+		      strcmp(r.u.apply.rows[0].ref,
+			     "app/org.example.App/x86_64/stable") == 0 &&
+		      strcmp(r.u.apply.rows[0].old_version, "1.0") == 0 &&
+		      strcmp(r.u.apply.rows[1].new_version, "") == 0,
 	      "APPLY rows");
 	if (f != NULL) fp_req_free(&r);
 	fp_event_t ev;
 	f = corpus_of(FP_FRAME_EVENT, FP_EV_OP_PROGRESS);
 	CHECK(f != NULL && fp_event_decode(f->nvl, NULL, &ev) == FP_P_OK &&
-		  ev.u.progress.current == 1024 &&
-		  ev.u.progress.total == (1u << 20) &&
-		  strcmp(ev.topic, "op/7") == 0,
+		      ev.u.progress.current == 1024 &&
+		      ev.u.progress.total == (1u << 20) &&
+		      strcmp(ev.topic, "op/7") == 0,
 	      "progress values");
 	if (f != NULL) fp_event_free(&ev);
 }
@@ -278,10 +325,10 @@ static void test_table_event(void) {
 	CHECK(fp_event_decode(f->nvl, NULL, &ev) == FP_P_OK, "table decodes");
 	CHECK(ev.u.table.ncols == 2 && ev.u.table.nrows == 2, "table shape");
 	CHECK(ev.u.table.headers != NULL &&
-		  strcmp(ev.u.table.headers[1], "Operation") == 0,
+		      strcmp(ev.u.table.headers[1], "Operation") == 0,
 	      "header");
 	CHECK(strcmp(ev.u.table.cells[2], "app.B") == 0 &&
-		  strcmp(ev.u.table.cells[3], "Remove") == 0,
+		      strcmp(ev.u.table.cells[3], "Remove") == 0,
 	      "cells, row by row");
 	fp_event_free(&ev);
 
@@ -302,8 +349,7 @@ static void test_table_event(void) {
 	nvlist_add_number(nvl, "op_id", 7);
 	nvlist_add_number(nvl, "ncols", 3);
 	nvlist_add_number(nvl, "nrows", 0);
-	CHECK(fp_event_decode(nvl, NULL, &ev) == FP_P_OK,
-	      "a table of no rows");
+	CHECK(fp_event_decode(nvl, NULL, &ev) == FP_P_OK, "a table of no rows");
 	fp_event_free(&ev);
 	nvlist_destroy(nvl);
 
@@ -312,10 +358,10 @@ static void test_table_event(void) {
 		uint64_t nc, nr;
 		const char* what;
 	} bad[] = {
-	    {0, 1, "no columns"},
-	    {FP_PROTO_MAX_COLS + 1, 1, "too many columns"},
-	    {2, FP_PROTO_MAX_LIST + 1, "too many rows"},
-	    {16, 300, "more cells than the protocol allows"},
+		{0, 1, "no columns"},
+		{FP_PROTO_MAX_COLS + 1, 1, "too many columns"},
+		{2, FP_PROTO_MAX_LIST + 1, "too many rows"},
+		{16, 300, "more cells than the protocol allows"},
 	};
 	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
 		nvl = frame(FP_FRAME_EVENT, FP_EV_OP_TABLE);
@@ -354,7 +400,9 @@ static void test_table_event(void) {
 	/* And the encoder refuses to send what the decoder would refuse. */
 	char* hdr[] = {"a", NULL};
 	char* one[] = {"x", NULL};
-	fp_event_t badv = {.type = FP_EV_OP_TABLE, .topic = "op/7", .op_id = 7,
+	fp_event_t badv = {.type = FP_EV_OP_TABLE,
+			   .topic = "op/7",
+			   .op_id = 7,
 			   .u.table = {0, 1, hdr, one}};
 	nvlist_t* out = NULL;
 	CHECK(fp_event_encode(&out, 1, &badv) != FP_P_OK,
@@ -376,7 +424,8 @@ static void test_hostile_fields(void) {
 	fp_ack_t a;
 	fp_event_t ev;
 
-	/* A frame of the wrong kind is refused by the decoder it was handed to. */
+	/* A frame of the wrong kind is refused by the decoder it was handed to.
+	 */
 	nvl = frame(FP_FRAME_EVENT, FP_EV_OP_STATE);
 	CHECK(fp_req_decode(nvl, NULL, &r) == FP_P_ERR_MALFORMED,
 	      "an event decoded as a request");
@@ -440,13 +489,13 @@ static void test_hostile_fields(void) {
 	CHECK(fp_req_decode(nvl, NULL, &r) == FP_P_ERR_MALFORMED,
 	      "subscribe to ../x");
 	nvlist_destroy(nvl);
-	const char* badtopics[] = {"", "../x", "a/../b", "A", "a b",
-				  "/a", "a/", "a//b", "op/4\x01"};
+	const char* badtopics[] = {"",	 "../x", "a/../b", "A",	      "a b",
+				   "/a", "a/",	 "a//b",   "op/4\x01"};
 	for (size_t i = 0; i < sizeof(badtopics) / sizeof(badtopics[0]); i++)
 		CHECK(!fp_topic_valid(badtopics[i]), "topic '%s' accepted",
 		      badtopics[i]);
 	CHECK(fp_topic_valid("op/42") && fp_topic_valid("instance/app.x-y_z") &&
-		  fp_topic_valid("store"),
+		      fp_topic_valid("store"),
 	      "good topics");
 
 	/* Apply rows are parallel arrays: they must agree in length. */
@@ -494,7 +543,7 @@ static void test_hostile_fields(void) {
 
 		nvl = frame(FP_FRAME_REQUEST, FP_REQ_CANCEL); // id 1
 		CHECK(fp_req_decode(nvl, &got_id, &r) == FP_P_ERR_MALFORMED &&
-			  got_id == 1,
+			      got_id == 1,
 		      "id survives a bad field");
 		nvlist_destroy(nvl);
 	}
@@ -512,19 +561,18 @@ static void test_encode_rules(void) {
 	/* A failed encode leaves nothing behind. */
 	fp_req_t badtopic = {.type = FP_REQ_SUBSCRIBE, .u.sub = {"../etc"}};
 	CHECK(fp_req_encode(&out, 2, &badtopic) == FP_P_ERR_MALFORMED &&
-		  out == NULL,
+		      out == NULL,
 	      "invalid topic refused");
 
 	char* r1[] = {"a"};
 	fp_req_t mism = {.type = FP_REQ_PREFETCH,
 			 .u.prefetch = {"r", r1, FP_APPLY_MAX + 1}};
 	CHECK(fp_req_encode(&out, 3, &mism) == FP_P_ERR_MALFORMED &&
-		  out == NULL,
+		      out == NULL,
 	      "too many refs");
 
 	fp_req_t unk = {.type = 999};
-	CHECK(fp_req_encode(&out, 4, &unk) == FP_P_ERR_MALFORMED &&
-		  out == NULL,
+	CHECK(fp_req_encode(&out, 4, &unk) == FP_P_ERR_MALFORMED && out == NULL,
 	      "unknown type refused on encode");
 
 	/* A frame past the cap is refused, not truncated. */
@@ -565,13 +613,10 @@ static int write_all(int fd, const void* buf, size_t n) {
 	return 0;
 }
 
-static int mkpair(int sv[2]) {
-	return socketpair(AF_UNIX, SOCK_STREAM, 0, sv);
-}
+static int mkpair(int sv[2]) { return socketpair(AF_UNIX, SOCK_STREAM, 0, sv); }
 
-static void try_header(int sv[2], uint8_t magic, uint8_t version,
-		       uint8_t flags, uint64_t descs, uint64_t size,
-		       int want) {
+static void try_header(int sv[2], uint8_t magic, uint8_t version, uint8_t flags,
+		       uint64_t descs, uint64_t size, int want) {
 	struct test_nv_hdr h;
 	nvlist_t* got = NULL;
 	int e;
@@ -585,8 +630,8 @@ static void try_header(int sv[2], uint8_t magic, uint8_t version,
 	CHECK(write_all(sv[1], &h, sizeof(h)) == 0, "write header");
 	e = fp_frame_recv(sv[0], &got);
 	CHECK(e == want, "header (magic %u flags %u descs %llu size %llu): %s",
-	      magic, flags, (unsigned long long)descs,
-	      (unsigned long long)size, fp_proto_strerror(e));
+	      magic, flags, (unsigned long long)descs, (unsigned long long)size,
+	      fp_proto_strerror(e));
 	nvlist_destroy(got);
 }
 
@@ -728,7 +773,7 @@ static void test_stream(void) {
 	/* Writing to a peer that is gone is an error, not SIGPIPE. */
 	CHECK(mkpair(sv) == 0, "stream pair 3");
 	CHECK(fp_req_encode(&nvl, 1, &(fp_req_t){.type = FP_REQ_EXPORTS}) ==
-		  FP_P_OK,
+		      FP_P_OK,
 	      "exports frame");
 	if (nvl != NULL) {
 		close(sv[0]);
@@ -769,7 +814,7 @@ static void test_fds(void) {
 		CHECK(fp_nvl_fd_count(got) == FP_STDIO_FDS,
 		      "three descriptors arrive");
 		CHECK(fp_req_decode(got, NULL, &r) == FP_P_OK &&
-			  r.u.stdio.count == FP_STDIO_FDS,
+			      r.u.stdio.count == FP_STDIO_FDS,
 		      "the frame decodes");
 		fp_req_free(&r);
 		in = nvlist_take_descriptor(got, FP_FD_STDIN);
@@ -792,7 +837,7 @@ static void test_fds(void) {
 
 	/* A plain frame carries none, and the counter says so. */
 	CHECK(fp_req_encode(&nvl, 7, &(fp_req_t){.type = FP_REQ_EXPORTS}) ==
-		  FP_P_OK,
+		      FP_P_OK,
 	      "plain frame");
 	CHECK(fp_nvl_fd_count(nvl) == 0, "no descriptors counted");
 	CHECK(fp_frame_send(sv[1], nvl) == FP_P_OK, "send plain frame");
@@ -801,7 +846,7 @@ static void test_fds(void) {
 		nvlist_t* got = NULL;
 
 		CHECK(fp_frame_recv(sv[0], &got) == FP_P_OK &&
-			  fp_nvl_fd_count(got) == 0,
+			      fp_nvl_fd_count(got) == 0,
 		      "a plain frame carries no descriptors");
 		nvlist_destroy(got);
 	}
@@ -813,8 +858,9 @@ static void test_fds(void) {
 
 		for (size_t i = 0; i < FP_MAX_FDS + 1; i++)
 			lots[i] = open("/dev/null", O_RDONLY);
-		CHECK(fp_req_encode(&big, 8, &(fp_req_t){.type = FP_REQ_EXPORTS}) ==
-			  FP_P_OK,
+		CHECK(fp_req_encode(&big, 8,
+				    &(fp_req_t){.type = FP_REQ_EXPORTS}) ==
+			      FP_P_OK,
 		      "big frame");
 		for (size_t i = 0; i < FP_MAX_FDS + 1; i++)
 			if (lots[i] >= 0) {
@@ -909,8 +955,7 @@ static void test_fuzz(void) {
 					    : FP_P_ERR_MALFORMED;
 
 			nvlist_destroy(nvl);
-			if (e == FP_P_OK)
-				accepted++;
+			if (e == FP_P_OK) accepted++;
 			else
 				rejected++;
 		}
@@ -918,7 +963,6 @@ static void test_fuzz(void) {
 	CHECK(rejected > 0, "the fuzz rejected nothing");
 	printf("     fuzz: %d accepted, %d rejected\n", accepted, rejected);
 }
-
 
 /* A client that sends five bytes and then nothing must cost no CPU: the wait
  * is for a WHOLE header, not for "some bytes".  A peek does not consume what
@@ -962,7 +1006,8 @@ static void test_partial_header_sleeps(void) {
 
 		CHECK(cpu_ms < 300,
 		      "a five-byte header costs no CPU while it waits "
-		      "(used %lld ms)", cpu_ms);
+		      "(used %lld ms)",
+		      cpu_ms);
 		CHECK(WIFSIGNALED(st), "the waiter was still waiting");
 	}
 }
@@ -985,11 +1030,15 @@ int main(void) {
 		return 1;
 	}
 	printf("PASS: %d nvlist frames round-trip and pack/unpack; the frame\n"
-	       "      header refuses an over-sized body or too many descriptors\n"
-	       "      before allocation; missing and mistyped fields, oversized\n"
+	       "      header refuses an over-sized body or too many "
+	       "descriptors\n"
+	       "      before allocation; missing and mistyped fields, "
+	       "oversized\n"
 	       "      strings and lists, duplicate names and mismatched row\n"
-	       "      arrays are refused; a failed encode leaves no frame; the\n"
-	       "      stream helpers reassemble, report EOF vs truncation, never\n"
+	       "      arrays are refused; a failed encode leaves no frame; "
+	       "the\n"
+	       "      stream helpers reassemble, report EOF vs truncation, "
+	       "never\n"
 	       "      raise SIGPIPE, and descriptors arrive by name.\n",
 	       ncorpus);
 	return 0;

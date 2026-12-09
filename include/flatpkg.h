@@ -75,8 +75,8 @@ bool fpkg_read_all(int fd, void* buf, size_t n);
 // Append formatted text to a bounded buffer, refusing rather than truncating.
 // snprintf's return is the length it *wanted*, so adding it back into the next
 // size argument underflows once the buffer is full; this never does.
-bool fpkg_buf_append(char* buf, size_t len, size_t* off, const char* fmt,
-		     ...) __attribute__((format(printf, 4, 5)));
+bool fpkg_buf_append(char* buf, size_t len, size_t* off, const char* fmt, ...)
+	__attribute__((format(printf, 4, 5)));
 // chown without following a symlink.  For a path the caller can swap.
 fpkg_error_t chown_nofollow(const char* path, uid_t uid, gid_t gid);
 // Replace `path` with `content`.
@@ -389,8 +389,8 @@ typedef struct {
 	char* bus_id;
 	char* bus_proxy_dir;
 
-	// PulseAudio discovery runs on the host before jail_attach(); the result
-	// is cached because those paths are unreachable afterwards.
+	// PulseAudio discovery runs on the host before jail_attach(); the
+	// result is cached because those paths are unreachable afterwards.
 	bool pulse_bound;
 	bool pulse_remote;
 
@@ -417,13 +417,13 @@ typedef struct {
 	char* instance_id;
 	char* instance_dir;
 	int instance_lock_fd;
-	// The instance's directory in the jail root, held open from registration
-	// to teardown: the pid file is written after the app owns the tree, and a
-	// descriptor cannot be renamed out from under the open.
+	// The instance's directory in the jail root, held open from
+	// registration to teardown: the pid file is written after the app owns
+	// the tree, and a descriptor cannot be renamed out from under the open.
 	int instance_mirror_fd;
 
-	// Held from mkdtemp() to teardown(): a root with no jail but a held lock
-	// is a launch in progress, not a leak.
+	// Held from mkdtemp() to teardown(): a root with no jail but a held
+	// lock is a launch in progress, not a leak.
 	int root_lock_fd;
 
 	// Decided as root, before jail_attach(): the host's runtime dir is not
@@ -484,7 +484,8 @@ bool flatpkg_kernel_module_loaded(const char* name);
 // The modules flatpkg's mounts need, NULL-terminated.
 extern const char* const flatpkg_host_modules[];
 
-// Write the "these are missing, here is how to load them" message; true when one is absent.
+// Write the "these are missing, here is how to load them" message; true when
+// one is absent.
 bool flatpkg_host_modules_message(char* out, size_t n);
 
 // Emit the multi-line message one log line at a time.
@@ -631,9 +632,9 @@ int cmd_remote_delete(const char* name);
 int cmd_remote_modify(const char* name, const char* changes,
 		      const char* gpg_data);
 // Render the remote-info machine/friendly block from data already fetched.
-int cmd_remote_info_print(const char* ref, const char* commit,
-			  const char* body, bool show_ref, bool show_commit,
-			  bool show_metadata, bool show_parent);
+int cmd_remote_info_print(const char* ref, const char* commit, const char* body,
+			  bool show_ref, bool show_commit, bool show_metadata,
+			  bool show_parent);
 int cmd_remote_info(const char* remote, const char* request, const char* arch,
 		    const char* commit, bool app, bool runtime, bool show_ref,
 		    bool show_commit, bool show_metadata, bool show_parent);
@@ -665,7 +666,8 @@ int cmd_search(const char* text);
 int cmd_list_commits(const char* ref);
 int cmd_rollback(const char* ref, const char* commit);
 
-// Remove one deploy after a confirmed plan; the world save belongs to the commit.
+// Remove one deploy after a confirmed plan; the world save belongs to the
+// commit.
 int remove_deploy_ref(const char* ref);
 // Install one extension ref by pulling its runtime-kind ref under extension/.
 int ostree_install_extension_ref(const char* ref);
@@ -673,7 +675,8 @@ int ostree_install_extension_ref(const char* ref);
 // remote for the versions and subdirectory groups it alone can enumerate.
 char** ostree_missing_deps(const char* ref, bool full, size_t* n_out);
 
-// Branches of an extension group to install now (no .Debug; download-if honoured).
+// Branches of an extension group to install now (no .Debug; download-if
+// honoured).
 size_t ostree_group_install_branches(const fp_ext_group_t* g, const char* arch,
 				     const char* parent_branch,
 				     const char** out, size_t max);
@@ -721,8 +724,8 @@ typedef enum {
 	FP_CHANGE_REINSTALL,
 	FP_CHANGE_KEEP,
 	// An explicit request with no work: KEEP means leave this installed ref
-	// alone and is skipped; NOOP means the caller asked and there is nothing
-	// to do, and the table must say so.
+	// alone and is skipped; NOOP means the caller asked and there is
+	// nothing to do, and the table must say so.
 	FP_CHANGE_NOOP,
 } flatpkg_change_type_t;
 
@@ -745,8 +748,8 @@ typedef struct {
 	flatpkg_changeset_t cs;
 	flatpkg_dep_array_t world;
 	char* remote;
-	bool absent;	 // a requested ref was not installed
-	bool had_work;	 // the plan removes something (not only NOOP rows)
+	bool absent;   // a requested ref was not installed
+	bool had_work; // the plan removes something (not only NOOP rows)
 } fpkg_plan_t;
 
 int ostree_plan_install(const char** requests, const char* const* commits,
@@ -755,8 +758,8 @@ int ostree_plan_install(const char** requests, const char* const* commits,
 void fpkg_plan_free(fpkg_plan_t* plan);
 int ostree_plan_remove(const char** refs, size_t nrefs, bool rdepends,
 		       fpkg_plan_t* out);
-int ostree_plan_upgrade(unsigned flags, const char* const* refs,
-			size_t nrefs, fpkg_plan_t* out);
+int ostree_plan_upgrade(unsigned flags, const char* const* refs, size_t nrefs,
+			fpkg_plan_t* out);
 // Metadata fetched by the daemon for this plan, keyed by full ref.
 void ostree_plan_meta_reset(void);
 int ostree_plan_meta_add(const char* ref, const char* metadata);
@@ -792,10 +795,12 @@ void flatpkg_txn_end(flatpkg_txn_t* t, int rc);
 // taking it, so no plan races another command.
 void flatpkg_lock(void);
 void flatpkg_unlock(void);
-// True while any transaction runs: executors stay quiet because the plan said it all.
+// True while any transaction runs: executors stay quiet because the plan said
+// it all.
 bool flatpkg_txn_active(void);
 
-// Apply a confirmed changeset: parallel pull, then one transaction over every row.
+// Apply a confirmed changeset: parallel pull, then one transaction over every
+// row.
 int changeset_apply(flatpkg_changeset_t* cs, const char* remote);
 
 void changeset_free(flatpkg_changeset_t* cs);
@@ -830,7 +835,8 @@ int cli_entry(int argc, char* argv[]);
 #define FPKG_DAEMON_PATH "/usr/local/sbin/flatpkgd"
 #endif
 
-// EX_UNAVAILABLE: distinct from 1 so a script can tell "the daemon is down" from a failure.
+// EX_UNAVAILABLE: distinct from 1 so a script can tell "the daemon is down"
+// from a failure.
 #define FPKG_EXIT_UNAVAILABLE 69
 
 // Send argv to the daemon and relay its output.  Never returns a value

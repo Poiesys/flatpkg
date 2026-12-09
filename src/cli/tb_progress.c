@@ -90,7 +90,6 @@ static void print_progress_line_ex(const char* sn, const char* desc,
 static void finish_progress(const char* sn, const char* desc, bool success,
 			    int64_t start_ns, const char* msg);
 
-
 static void tb_add(tbbuf* t, const char* s, size_t n) {
 	if (t->pos >= t->cap) return;
 	if (n > t->cap - t->pos) n = t->cap - t->pos;
@@ -230,8 +229,8 @@ static size_t write_left(tbbuf* t, const char* scope_name, const char* desc) {
 
 	if (prefix != NULL && prefix[0] != '\0') {
 		char full[sizeof(base) + 64];
-		// The prefix is the app id, so it goes in SCOPE and the module in the
-		// description: a launch reads "gimp: export".
+		// The prefix is the app id, so it goes in SCOPE and the module
+		// in the description: a launch reads "gimp: export".
 		snprintf(full, sizeof(full), "%s: %s", prefix, base);
 		raw = full;
 		raw_len = fp_utf8_prefix(raw, budget);
@@ -621,11 +620,11 @@ static void render_bar_body(tbbuf* t, size_t i) {
 	char msg[1024];
 	int pct = (int)pct_of(s->current, s->total);
 
-	// build_progress_msg() terminates `msg` itself, and its return can equal
-	// the buffer size when the text fills it exactly: writing msg[len] here
-	// was one byte past the array.
-	(void)build_progress_msg(s->label, max_label_w(), s->current,
-				 s->total, tb_slot_chars(s), s->show_eta, msg,
+	// build_progress_msg() terminates `msg` itself, and its return can
+	// equal the buffer size when the text fills it exactly: writing
+	// msg[len] here was one byte past the array.
+	(void)build_progress_msg(s->label, max_label_w(), s->current, s->total,
+				 tb_slot_chars(s), s->show_eta, msg,
 				 sizeof(msg));
 	tb_str(t, FP_CR_EL_LINE);
 	write_progress_line(t, s->scope_name, s->description, msg, pct);
@@ -782,9 +781,9 @@ static void engage_area(void) {
 	g_anchor = true;
 	g_pin = false;
 	if (!query_cursor_row(&row)) {
-		// No cursor row means no fixed place to pin.  Fall back to plain
-		// lines that take turns instead of drawing several bars relative to
-		// a cursor the log keeps moving.
+		// No cursor row means no fixed place to pin.  Fall back to
+		// plain lines that take turns instead of drawing several bars
+		// relative to a cursor the log keeps moving.
 		g_no_pin = true;
 		g_anchor = false;
 		return;
@@ -1029,8 +1028,9 @@ static void print_progress_line_ex(const char* sn, const char* desc,
 
 		own = strlen(label);
 		stack = max_label_w();
-		// The builder terminates `msg`, and its return can equal the buffer
-		// size: writing msg[len] here was one byte past the array.
+		// The builder terminates `msg`, and its return can equal the
+		// buffer size: writing msg[len] here was one byte past the
+		// array.
 		(void)build_progress_msg(label, own > stack ? own : stack,
 					 current, total,
 					 chars_from_glyphs(glyphs, store),

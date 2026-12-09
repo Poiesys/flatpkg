@@ -15,7 +15,8 @@ static void meta_line(const char* body, const char* key, char* out,
 		const char* eol = strchr(p, '\n');
 		size_t len = eol != NULL ? (size_t)(eol - p) : strlen(p);
 
-		if (len > klen && strncmp(p, key, klen) == 0 && p[klen] == '=') {
+		if (len > klen && strncmp(p, key, klen) == 0 &&
+		    p[klen] == '=') {
 			snprintf(out, outlen, "%.*s", (int)(len - klen - 1),
 				 p + klen + 1);
 			return;
@@ -24,9 +25,9 @@ static void meta_line(const char* body, const char* key, char* out,
 	}
 }
 
-int cmd_remote_info_print(const char* ref, const char* commit,
-			  const char* body, bool show_ref, bool show_commit,
-			  bool show_metadata, bool show_parent) {
+int cmd_remote_info_print(const char* ref, const char* commit, const char* body,
+			  bool show_ref, bool show_commit, bool show_metadata,
+			  bool show_parent) {
 	if (show_ref) fp_outl("%s", ref);
 	if (show_commit) {
 		if (commit == NULL) {
@@ -67,9 +68,8 @@ int cmd_remote_info_print(const char* ref, const char* commit,
 }
 
 int cmd_remote_info(const char* remote, const char* request, const char* arch,
-		    const char* commit, bool app, bool runtime,
-		    bool show_ref, bool show_commit, bool show_metadata,
-		    bool show_parent) {
+		    const char* commit, bool app, bool runtime, bool show_ref,
+		    bool show_commit, bool show_metadata, bool show_parent) {
 	if (!remote_name_valid(remote) || !ostree_remote_exists(remote)) {
 		fpkg_errorf("no remote named '%s'", remote);
 		return 1;
@@ -80,8 +80,7 @@ int cmd_remote_info(const char* remote, const char* request, const char* arch,
 		 arch != NULL && *arch != '\0' ? "/" : "",
 		 arch != NULL ? arch : "");
 	if (remote_info_ref(remote, req, app, runtime, ref, sizeof(ref)) != 0) {
-		fpkg_errorf("nothing matches %s in remote %s", request,
-			    remote);
+		fpkg_errorf("nothing matches %s in remote %s", request, remote);
 		return 1;
 	}
 
@@ -95,4 +94,3 @@ int cmd_remote_info(const char* remote, const char* request, const char* arch,
 	free(csum);
 	return rc;
 }
-

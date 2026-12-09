@@ -32,18 +32,21 @@ int main(void) {
 	close(p[0]);
 	close(devnull);
 	if (n <= 0) {
-		fprintf(stderr, "FAIL: the child's stderr did not reach the sink\n");
+		fprintf(stderr,
+			"FAIL: the child's stderr did not reach the sink\n");
 		return 1;
 	}
 	buf[n] = '\0';
 	if (strstr(buf, "boom") == NULL) {
-		fprintf(stderr, "FAIL: the child's stderr went somewhere else: %s",
+		fprintf(stderr,
+			"FAIL: the child's stderr went somewhere else: %s",
 			buf);
 		return 1;
 	}
 	if (strstr(buf, "out") != NULL) {
-		fprintf(stderr, "FAIL: the child's stdout leaked into the stderr "
-				"sink\n");
+		fprintf(stderr,
+			"FAIL: the child's stdout leaked into the stderr "
+			"sink\n");
 		return 1;
 	}
 	return 0;

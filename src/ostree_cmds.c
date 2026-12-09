@@ -59,8 +59,7 @@ static int write_key_file(const char* name, const char* armored) {
 	// owner, not the process's gid: a --user daemon's worker may carry a
 	// root real gid from the daemon setup, and forcing that gid onto a
 	// user-owned directory is EPERM.  Keep the directory's gid.
-	if (st.st_uid != getuid() ||
-	    (st.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+	if (st.st_uid != getuid() || (st.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
 		if (fchmod(dfd, 0755) != 0 ||
 		    fchown(dfd, getuid(), st.st_gid) != 0) {
 			e = errno;
@@ -195,9 +194,10 @@ static char* armor_gpg_key(const char* key) {
 	}
 
 	// Repos differ inside the base64: flathub encodes the binary packets,
-	// NVIDIA encodes the armored text.  Armoring that again hides the key, so
-	// a decoded armor is written as it is.
-	static const char armor_begin[] = "-----BEGIN PGP PUBLIC KEY BLOCK-----";
+	// NVIDIA encodes the armored text.  Armoring that again hides the key,
+	// so a decoded armor is written as it is.
+	static const char armor_begin[] =
+		"-----BEGIN PGP PUBLIC KEY BLOCK-----";
 	if (binlen >= sizeof(armor_begin) - 1 &&
 	    memcmp(bin, armor_begin, sizeof(armor_begin) - 1) == 0) {
 		char* out = malloc(binlen + 1);
@@ -383,14 +383,15 @@ static int remote_config_set(const char* name, const char* key,
 	// The value is a title, a url or an icon out of a caller's request, and
 	// ostree reads an operand starting with '-' as an option (a title of
 	// "--repo=/tmp/x" made it open that repo).  `--` ends the options.
-	char* argv[] = {"ostree", "config", repo_arg, "set", "--", cfgkey,
-			(char*)value, NULL};
+	char* argv[] = {"ostree", "config", repo_arg,	  "set",
+			"--",	  cfgkey,   (char*)value, NULL};
 	tool_res_t res;
 	int rc = -1;
 
 	tool_res_init(&res);
 	if (ostree_run(argv, &res) == 0 && res.rc == 0) rc = 0;
-	else log_tool_stderr(&res);
+	else
+		log_tool_stderr(&res);
 	tool_res_free(&res);
 	return rc;
 }
@@ -405,8 +406,8 @@ static int remote_config_unset(const char* name, const char* key) {
 
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
 	snprintf(cfgkey, sizeof(cfgkey), "remote \"%s\".%s", name, key);
-	char* argv[] = {"ostree", "config", repo_arg, "unset", "--", cfgkey,
-			NULL};
+	char* argv[] = {"ostree", "config", repo_arg, "unset",
+			"--",	  cfgkey,   NULL};
 	tool_res_t res;
 	int rc = -1;
 
@@ -458,12 +459,18 @@ int cmd_remote_modify(const char* name, const char* changes,
 		if (strcmp(line, "url") == 0) url = val;
 		else if (strcmp(line, "gpg-verify") == 0)
 			gpg_verify = atoi(val) != 0;
-		else if (strcmp(line, "branch") == 0) branch = val;
-		else if (strcmp(line, "title") == 0) title = val;
-		else if (strcmp(line, "comment") == 0) comment = val;
-		else if (strcmp(line, "description") == 0) desc = val;
-		else if (strcmp(line, "homepage") == 0) homepage = val;
-		else if (strcmp(line, "icon") == 0) icon = val;
+		else if (strcmp(line, "branch") == 0)
+			branch = val;
+		else if (strcmp(line, "title") == 0)
+			title = val;
+		else if (strcmp(line, "comment") == 0)
+			comment = val;
+		else if (strcmp(line, "description") == 0)
+			desc = val;
+		else if (strcmp(line, "homepage") == 0)
+			homepage = val;
+		else if (strcmp(line, "icon") == 0)
+			icon = val;
 		else {
 			fpkg_errorf("unknown remote change '%s'", line);
 			free(text);
@@ -490,8 +497,9 @@ int cmd_remote_modify(const char* name, const char* changes,
 	}
 
 	// A new keyring replaces the one ostree trusts for this remote.  The
-	// bytes came over the protocol: the worker writes its own path and never
-	// opens a file the caller named, which would read anything root can.
+	// bytes came over the protocol: the worker writes its own path and
+	// never opens a file the caller named, which would read anything root
+	// can.
 	if (want_key) {
 		if (write_key_file(name, gpg_data) != 0) {
 			fpkg_errorf("cannot store the key for %s: %s", name,
@@ -502,21 +510,21 @@ int cmd_remote_modify(const char* name, const char* changes,
 	}
 
 	int rc = 0;
-	if (url != NULL && remote_config_set(name, "url", url) != 0)
-		rc = 1;
+	if (url != NULL && remote_config_set(name, "url", url) != 0) rc = 1;
 	if (rc == 0 && want_key) {
-		// ostree has no "remote modify".  Re-adding an existing remote keeps
-		// its section but drops what --set would have applied (and its own
-		// defaults then turn verification off), and the write can land after
-		// the command's last line - so the remote is replaced: read what it
-		// has, delete it, and add it back with the key, the flags and the
-		// rest of the settings.
+		// ostree has no "remote modify".  Re-adding an existing remote
+		// keeps its section but drops what --set would have applied
+		// (and its own defaults then turn verification off), and the
+		// write can land after the command's last line - so the remote
+		// is replaced: read what it has, delete it, and add it back
+		// with the key, the flags and the rest of the settings.
 		char key_host[PATH_MAX], cur_url[PATH_MAX] = "";
 		char cfgkey[512];
 		char gv[16] = "true", gvs[16] = "true";
 		char old_branch[256] = "";
 		char old_title[256] = "", old_comment[256] = "";
-		char old_desc[1024] = "", old_home[512] = "", old_icon[512] = "";
+		char old_desc[1024] = "", old_home[512] = "",
+		     old_icon[512] = "";
 		tool_ctx_t tc;
 		tool_ctx_init(&tc);
 		char repo_arg[PATH_MAX + 32];
@@ -554,7 +562,8 @@ int cmd_remote_modify(const char* name, const char* changes,
 				size_t len;
 			} extra[] = {
 				{"xa.title", old_title, sizeof(old_title)},
-				{"xa.comment", old_comment, sizeof(old_comment)},
+				{"xa.comment", old_comment,
+				 sizeof(old_comment)},
 				{"xa.description", old_desc, sizeof(old_desc)},
 				{"xa.homepage", old_home, sizeof(old_home)},
 				{"xa.icon", old_icon, sizeof(old_icon)},
@@ -562,7 +571,8 @@ int cmd_remote_modify(const char* name, const char* changes,
 			for (size_t i = 0; i < sizeof(extra) / sizeof(extra[0]);
 			     i++) {
 				snprintf(cfgkey, sizeof(cfgkey),
-					 "remote \"%s\".%s", name, extra[i].key);
+					 "remote \"%s\".%s", name,
+					 extra[i].key);
 				(void)ostree_config_get(cfgkey, extra[i].out,
 							extra[i].len);
 			}
@@ -577,26 +587,26 @@ int cmd_remote_modify(const char* name, const char* changes,
 			snprintf(gvs_arg, sizeof(gvs_arg),
 				 "--set=gpg-verify-summary=%s", gvs);
 
-			char* del[] = {"ostree", "remote", "delete", (char*)name,
-				       repo_arg, NULL};
+			char* del[] = {"ostree",    "remote", "delete",
+				       (char*)name, repo_arg, NULL};
 			tool_res_t res;
 			tool_res_init(&res);
 			(void)ostree_run(del, &res);
 			tool_res_free(&res);
 
-			char* add[] = {"ostree",     "remote",
-				       "add",        import_arg,
-				       (char*)name,  cur_url,
-				       repo_arg,     gv_arg,
-				       gvs_arg,      NULL};
+			char* add[] = {"ostree",   "remote",	"add",
+				       import_arg, (char*)name, cur_url,
+				       repo_arg,   gv_arg,	gvs_arg,
+				       NULL};
 			tool_res_init(&res);
 			if (ostree_run(add, &res) != 0 || res.rc != 0) {
 				log_tool_stderr(&res);
 				rc = 1;
 			}
 			tool_res_free(&res);
-			// --set is only honoured for a fresh remote, and not reliably
-			// even then: put every kept setting back explicitly.
+			// --set is only honoured for a fresh remote, and not
+			// reliably even then: put every kept setting back
+			// explicitly.
 			if (rc == 0 &&
 			    (remote_config_set(name, "gpg-verify", gv) != 0 ||
 			     remote_config_set(name, "gpg-verify-summary",
@@ -624,7 +634,8 @@ int cmd_remote_modify(const char* name, const char* changes,
 	}
 	if (rc == 0 && branch != NULL) {
 		if (*branch != '\0')
-			rc = remote_config_set(name, "flatpkg.branch", branch) != 0;
+			rc = remote_config_set(name, "flatpkg.branch",
+					       branch) != 0;
 		else
 			rc = remote_config_unset(name, "flatpkg.branch") != 0;
 	}
@@ -860,9 +871,9 @@ int cmd_remote_list(void) {
 			break;
 		}
 		char* url = remote_setting(remotes[i], "url");
-		// Report what the store actually says - a missing key reads as false -
-		// not a default: that is what makes flatpak refuse the remote's
-		// appstream data.
+		// Report what the store actually says - a missing key reads as
+		// false - not a default: that is what makes flatpak refuse the
+		// remote's appstream data.
 		char* verify = remote_setting(remotes[i], "gpg-verify");
 		char* vsum = remote_setting(remotes[i], "gpg-verify-summary");
 		char* branch = remote_setting(remotes[i], "flatpkg.branch");
@@ -1275,9 +1286,8 @@ static int pull_child_repo(tool_ctx_t* tc, const char* child_repo,
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc->repo);
 	snprintf(url, sizeof(url), "--url=file://%s", child_repo);
 	char* argv[] = {
-		"ostree", "pull",   "--untrusted", "--bareuseronly-files",
-		url,	  repo_arg, "--",	      (char*)origin, (char*)commit,
-		NULL};
+		"ostree", "pull", "--untrusted", "--bareuseronly-files", url,
+		repo_arg, "--",	  (char*)origin, (char*)commit,		 NULL};
 
 	tool_res_init(&res);
 	failed = (ostree_run(argv, &res) != 0 || res.rc != 0);
@@ -1330,15 +1340,13 @@ static void child_repo_fix_parent(const char* child_repo) {
 				pfx = 16;
 			if (pfx > 0 && access(val, F_OK) != 0) {
 				const char* rest = val + pfx;
-				buf_append_capped(&out, &ocap, &olen,
-						  &ostopped, line,
-						  (size_t)(val - line));
-				buf_append_capped(&out, &ocap, &olen,
-						  &ostopped, store_root(),
+				buf_append_capped(&out, &ocap, &olen, &ostopped,
+						  line, (size_t)(val - line));
+				buf_append_capped(&out, &ocap, &olen, &ostopped,
+						  store_root(),
 						  strlen(store_root()));
-				buf_append_capped(&out, &ocap, &olen,
-						  &ostopped, rest,
-						  strlen(rest));
+				buf_append_capped(&out, &ocap, &olen, &ostopped,
+						  rest, strlen(rest));
 				if (eol)
 					buf_append_capped(&out, &ocap, &olen,
 							  &ostopped, "\n", 1);
@@ -1382,8 +1390,8 @@ static int child_repo_import(tool_ctx_t* tc, const char* child_repo,
 	    pull_remote_ref(tc, origin, ref) == 0) {
 		snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc->repo);
 		snprintf(newref, sizeof(newref), "%s:%s", origin, ref);
-		char* rv[] = {"ostree", "rev-parse", repo_arg, "--", newref,
-			      NULL};
+		char* rv[] = {"ostree", "rev-parse", repo_arg,
+			      "--",	newref,	     NULL};
 
 		tool_res_init(&res);
 		if (ostree_run(rv, &res) != 0 || res.rc != 0 || !res.out ||
@@ -1407,8 +1415,8 @@ static int child_repo_import(tool_ctx_t* tc, const char* child_repo,
 
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", child_repo);
 	{
-		char* rv[] = {"ostree", "rev-parse", repo_arg, "--", cref,
-			      NULL};
+		char* rv[] = {"ostree", "rev-parse", repo_arg,
+			      "--",	cref,	     NULL};
 
 		tool_res_init(&res);
 		if (ostree_run(rv, &res) != 0 || res.rc != 0 || !res.out ||
@@ -1624,16 +1632,11 @@ int ostree_appstream_extract(const char* remote, const char* arch) {
 	snprintf(final, sizeof(final), "%s/%s", arch_dir, commit);
 
 	{
-		char* argv[] = {"ostree",
-				"checkout",
-				"--user-mode",
-				"--bareuseronly-dirs",
-				"--fsync=none",
-				repo_arg,
-				"--",
-				commit,
-				tmpdir,
-				NULL};
+		char* argv[] = {"ostree",	"checkout",
+				"--user-mode",	"--bareuseronly-dirs",
+				"--fsync=none", repo_arg,
+				"--",		commit,
+				tmpdir,		NULL};
 		tool_res_t res;
 		tool_res_init(&res);
 		if (ostree_run(argv, &res) != 0 || res.rc != 0) {
@@ -1719,8 +1722,8 @@ static int ostree_config_get(const char* key, char* out, size_t outlen) {
 	tool_ctx_init(&tc);
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
 
-	char* argv[] = {"ostree", "config", repo_arg, "get", "--", (char*)key,
-			NULL};
+	char* argv[] = {"ostree", "config",   repo_arg, "get",
+			"--",	  (char*)key, NULL};
 	tool_res_init(&res);
 	if (ostree_run(argv, &res) != 0 || res.rc != 0) {
 		tool_res_free(&res);
@@ -1748,7 +1751,8 @@ bool remote_url_ok(const char* url) {
 	const char* scheme_end = strstr(url, "://");
 	if (scheme_end == NULL || scheme_end == url) return false;
 	for (p = url; p < scheme_end; p++) {
-		bool alnum = (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9');
+		bool alnum =
+			(*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9');
 		if (p == url && !(*p >= 'a' && *p <= 'z')) return false;
 		if (!alnum && *p != '+' && *p != '-' && *p != '.') return false;
 	}
@@ -1764,9 +1768,9 @@ int ostree_remote_add(const char* name, const char* url, bool gpg_verify,
 	char gv[64], gvs[64];
 	tool_res_t res;
 
-	// The URL goes into ostree's argv, and ostree reads a leading dash as an
-	// option (--gpg-import, --repo).  It may also come from a repo file's
-	// Url= line, so this is checked here rather than at one caller.
+	// The URL goes into ostree's argv, and ostree reads a leading dash as
+	// an option (--gpg-import, --repo).  It may also come from a repo
+	// file's Url= line, so this is checked here rather than at one caller.
 	if (!remote_url_ok(url)) {
 		fpkg_errorf("refusing remote '%s': '%s' is not a URL", name,
 			    url);
@@ -1890,8 +1894,9 @@ static int bundle_find_remote(const char* origin, char* out, size_t outlen) {
 		char *url, *end;
 
 		if (ws == NULL) continue;
-		// Skip the column padding between name and URL, then terminate the URL
-		// (nothing may overwrite the name's terminator before it is compared).
+		// Skip the column padding between name and URL, then terminate
+		// the URL (nothing may overwrite the name's terminator before
+		// it is compared).
 		url = ws;
 		while (*url == ' ' || *url == '\t') url++;
 		end = url;
@@ -1935,8 +1940,9 @@ int ostree_install_bundle(const char* bundle_path, const char* remote,
 
 		tool_ctx_init(&tc);
 		snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
-		char* argv[] = {"ostree", "static-delta",     "apply-offline",
-				repo_arg, "--", (char*)bundle_path, NULL};
+		char* argv[] = {"ostree", "static-delta", "apply-offline",
+				repo_arg, "--",		  (char*)bundle_path,
+				NULL};
 		tool_res_init(&res);
 		if (ostree_run(argv, &res) != 0 || res.rc != 0) {
 			log_tool_stderr(&res);
@@ -1951,9 +1957,9 @@ int ostree_install_bundle(const char* bundle_path, const char* remote,
 		snprintf(useremote, sizeof(useremote), "%s", remote);
 	} else if (bundle_find_remote(origin, useremote, sizeof(useremote)) !=
 		   0) {
-		// Never name a remote after the bundle's file name: that would let
-		// a bundle called "flathub" write into the real one.  An unsigned
-		// bundle is local-only.
+		// Never name a remote after the bundle's file name: that would
+		// let a bundle called "flathub" write into the real one.  An
+		// unsigned bundle is local-only.
 		snprintf(useremote, sizeof(useremote), "bundle-local");
 		fpkg_warnf("no remote matches '%s'; recording it under '%s'",
 			   origin != NULL ? origin : "?", useremote);
@@ -1984,8 +1990,8 @@ int ostree_install_bundle(const char* bundle_path, const char* remote,
 		snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
 		// No --force: a bundle may only create its own ref, never
 		// redirect an existing one to different content.
-		char* argv[] = {"ostree", "refs", create, repo_arg, "--", commit,
-				NULL};
+		char* argv[] = {"ostree", "refs", create, repo_arg,
+				"--",	  commit, NULL};
 		tool_res_init(&res);
 		if (ostree_run(argv, &res) != 0 || res.rc != 0) {
 			log_tool_stderr(&res);
@@ -2024,8 +2030,8 @@ static void write_deploy_ref(tool_ctx_t* tc, const char* ref,
 
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc->repo);
 	snprintf(create, sizeof(create), "--create=deploy/%s", ref);
-	char* argv[] = {"ostree", "refs",	 repo_arg,
-			create,	  "--", (char*)commit, NULL};
+	char* argv[] = {"ostree", "refs",	 repo_arg, create,
+			"--",	  (char*)commit, NULL};
 	tool_res_init(&res);
 	if (ostree_run(argv, &res) != 0 || res.rc != 0) {
 		log_tool_stderr(&res);

@@ -109,7 +109,6 @@ static void on_name_owner_changed(GDBusConnection* connection,
 	gpointer value;
 	GList *list = NULL, *l;
 
-
 	g_variant_get(parameters, "(&s&s&s)", &name, &from, &to);
 	if (name[0] != ':' || strcmp(name, from) != 0 || to[0] != '\0') return;
 
@@ -189,7 +188,6 @@ static void handle_host_command(GDBusConnection* connection,
 	FdMapEntry* fd_map = NULL;
 	gchar* cwd;
 
-
 	// Who is asking, before anything else: without this any client on a
 	// private session bus gets a process. The same question the portal's
 	// Spawn asks.
@@ -201,17 +199,17 @@ static void handle_host_command(GDBusConnection* connection,
 		fp_caller_t who =
 			(caller > 0) ? flatpkg_caller_check(caller, &jid, &exe)
 				     : FP_CALLER_UNREADABLE;
-		bool allowed = who == FP_CALLER_JAIL ||
-			       who == FP_CALLER_PROXY;
+		bool allowed = who == FP_CALLER_JAIL || who == FP_CALLER_PROXY;
 		bool who_ok = allowed;
 
-		// The session helper serves its own user: a client of another uid
-		// is not its to run a command for, and a jail that no flatpkg
-		// launch claims is somebody else's sandbox.
+		// The session helper serves its own user: a client of another
+		// uid is not its to run a command for, and a jail that no
+		// flatpkg launch claims is somebody else's sandbox.
 		if (allowed && caller_uid != getuid()) {
-			fpkg_warnf("host command REFUSED from %s: uid %u is not "
-				   "this session's user",
-				   sender ? sender : "?", (unsigned)caller_uid);
+			fpkg_warnf(
+				"host command REFUSED from %s: uid %u is not "
+				"this session's user",
+				sender ? sender : "?", (unsigned)caller_uid);
 			allowed = false;
 		}
 		if (allowed && who == FP_CALLER_JAIL) {
@@ -391,7 +389,6 @@ static void handle_host_command_signal(
 	guint32 pid = 0, signal_num = 0;
 	gboolean to_pgroup = FALSE;
 
-
 	g_variant_get(parameters, "(uub)", &pid, &signal_num, &to_pgroup);
 	if (!host_command_signal_allowed(sender, (pid_t)pid)) {
 		g_dbus_method_invocation_return_error(
@@ -477,7 +474,6 @@ static void on_bus_acquired(GDBusConnection* connection, const gchar* name,
 	GError* error = NULL;
 	guint id;
 
-
 	session_bus = connection;
 	info = g_dbus_node_info_new_for_xml(dev_xml, &error);
 	if (info == NULL) {
@@ -515,7 +511,6 @@ static void on_name_lost(GDBusConnection* connection, const gchar* name,
 
 int session_helper_main(void) {
 	GMainLoop* loop;
-
 
 	original_environ = g_get_environ();
 	client_pid_data_hash = g_hash_table_new_full(

@@ -481,8 +481,8 @@ static bool tui_confirm_default(const char* question, bool dflt) {
 
 	tui_write_confirm_head(question, dflt);
 
-	// Esc, Ctrl-C, Ctrl-D and end of input mean "no" whatever the default: a prompt
-	// that defaults to yes must still let the user say no.
+	// Esc, Ctrl-C, Ctrl-D and end of input mean "no" whatever the default:
+	// a prompt that defaults to yes must still let the user say no.
 	do {
 		if (tui_read_key(&k) != 0) {
 			tui_raw_leave(&raw);
@@ -615,8 +615,8 @@ static void tui_write_row(const struct tui_layout* lay, const char* const* row,
 	tui_sgr(is_header && color, FP_SGR_TABLE_HEAD);
 	for (c = 0; c < lay->ncols; c++) {
 		char clean[FP_MAX_MSG];
-		const char* cell = tui_cell_clean(
-			(c < ncell) ? row[c] : "", clean, sizeof(clean));
+		const char* cell = tui_cell_clean((c < ncell) ? row[c] : "",
+						  clean, sizeof(clean));
 		bool first = !is_header && c == 0 && color;
 
 		if (first) {
@@ -647,8 +647,8 @@ static void tui_write_choice_head(const char* question) {
 	tui_sgr(color, FP_SGR_BOLD);
 	tui_wstr(question);
 	tui_sgr(color, FP_SGR_RESET);
-	tui_wstr(" " FP_SGR_YES "Yes" FP_SGR_RESET "/" FP_SGR_NO "no"
-		 FP_SGR_RESET "/" FP_SGR_DIM "info" FP_SGR_RESET " ");
+	tui_wstr(" " FP_SGR_YES "Yes" FP_SGR_RESET "/" FP_SGR_NO
+		 "no" FP_SGR_RESET "/" FP_SGR_DIM "info" FP_SGR_RESET " ");
 	tui_wch('\n');
 	fp_out_unlock();
 }
@@ -670,11 +670,11 @@ static void tui_settle_choice(const char* question, const char* answer) {
 	tui_wch(' ');
 	{
 		bool color = fp_get_color();
-		const char* sgr = strcmp(answer, "Yes") == 0
-					  ? FP_SGR_YES
-					  : (strcmp(answer, "No") == 0
-						     ? FP_SGR_NO
-						     : FP_SGR_BOLD);
+		const char* sgr =
+			strcmp(answer, "Yes") == 0
+				? FP_SGR_YES
+				: (strcmp(answer, "No") == 0 ? FP_SGR_NO
+							     : FP_SGR_BOLD);
 
 		tui_sgr(color, sgr);
 		tui_wstr(answer);
@@ -705,7 +705,8 @@ fp_confirm_choice_t fp_prompt_confirm_choice(const char* question, bool dflt,
 				tui_raw_leave(&raw);
 				return FP_CONFIRM_NO;
 			}
-			if (k.kind == TUI_K_CHAR && (k.c == 'i' || k.c == 'I')) {
+			if (k.kind == TUI_K_CHAR &&
+			    (k.c == 'i' || k.c == 'I')) {
 				tui_settle_choice(question, "Info");
 				tui_raw_leave(&raw);
 				if (on_info != NULL) on_info(ctx);
@@ -769,8 +770,9 @@ void fp_print_table(const char* const* headers, size_t ncols,
 	size_t r;
 	bool color;
 
-	// A worker has no terminal, so a table goes to the requester as headers and
-	// cells; a sink that refuses tables (or one too big) gets plain rows.
+	// A worker has no terminal, so a table goes to the requester as headers
+	// and cells; a sink that refuses tables (or one too big) gets plain
+	// rows.
 	if (fp_record_active()) {
 		if (fp_record_table(headers, ncols, rows, nrows)) return;
 		for (r = 0; r < nrows; r++) {

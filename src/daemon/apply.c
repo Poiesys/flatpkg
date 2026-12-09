@@ -43,7 +43,7 @@ static int install_one_checkout(const fpkg_ref_t* ref, const char* pull_type,
 	return 0;
 }
 int install_one(const fpkg_ref_t* ref, const char* pull_type,
-		       const char* deploy_type, const char* remote) {
+		const char* deploy_type, const char* remote) {
 	char refstr[512];
 	ref_full(ref, pull_type, refstr, sizeof(refstr));
 
@@ -51,8 +51,8 @@ int install_one(const fpkg_ref_t* ref, const char* pull_type,
 	return install_one_checkout(ref, pull_type, deploy_type, remote, false);
 }
 
-void install_extensions(const char* remote, const fpkg_ref_t* rt,
-			       char** srefs, size_t nsrefs) {
+void install_extensions(const char* remote, const fpkg_ref_t* rt, char** srefs,
+			size_t nsrefs) {
 	char rmeta_path[PATH_MAX];
 	snprintf(rmeta_path, sizeof(rmeta_path),
 		 "%s/runtime/%s/%s/%s/"
@@ -93,8 +93,7 @@ void install_extensions(const char* remote, const fpkg_ref_t* rt,
 				 refs[i].branch ? refs[i].branch : "");
 			history_append("install", eref, NULL, refs[i].branch);
 			fpkg_okf("installed extension %s%s%s", refs[i].id,
-				 refs[i].branch && *refs[i].branch ? ":"
-								  : "",
+				 refs[i].branch && *refs[i].branch ? ":" : "",
 				 refs[i].branch ? refs[i].branch : "");
 		}
 		ref_free(&refs[i]);
@@ -425,8 +424,8 @@ static int parallel_remove(const char** refs, const bool* skip, size_t n,
 	if (n == 0) return 0;
 	rc = calloc(n, sizeof(*rc));
 	if (rc == NULL) return -1;
-	remove_pool_t pool = {refs, skip, n, 0,
-			      PTHREAD_MUTEX_INITIALIZER, rc, txn};
+	remove_pool_t pool = {refs, skip, n, 0, PTHREAD_MUTEX_INITIALIZER,
+			      rc,   txn};
 	if (n == 1) {
 		(void)remove_worker(&pool);
 	} else {
@@ -436,14 +435,16 @@ static int parallel_remove(const char** refs, const bool* skip, size_t n,
 		for (size_t i = 0; i < nworkers; i++) {
 			if (pthread_create(&tids[i], NULL, remove_worker,
 					   &pool) != 0) {
-				fpkg_warnf("pthread_create failed; removing the "
-					   "rest one at a time");
+				fpkg_warnf(
+					"pthread_create failed; removing the "
+					"rest one at a time");
 				break;
 			}
 			started++;
 		}
 		if (started < nworkers) (void)remove_worker(&pool);
-		for (size_t i = 0; i < started; i++) pthread_join(tids[i], NULL);
+		for (size_t i = 0; i < started; i++)
+			pthread_join(tids[i], NULL);
 	}
 	for (size_t i = 0; i < n; i++)
 		if (rc[i] != 0) bad = -1;
@@ -486,8 +487,8 @@ int changeset_apply(flatpkg_changeset_t* cs, const char* remote) {
 			continue;
 		if (c->type == FP_CHANGE_REMOVE) {
 			size_t n = 0;
-			const char** refs = calloc(cs->count - i,
-						   sizeof(*refs));
+			const char** refs =
+				calloc(cs->count - i, sizeof(*refs));
 			bool* skip = calloc(cs->count - i, sizeof(*skip));
 
 			if (refs == NULL || skip == NULL) {
@@ -540,21 +541,22 @@ int changeset_apply(flatpkg_changeset_t* cs, const char* remote) {
 			continue;
 		}
 		char ctype[64], cid[256];
-		if (sscanf(ref_body(c->ref), "%63[^/]/%255s", ctype, cid) != 2) {
+		if (sscanf(ref_body(c->ref), "%63[^/]/%255s", ctype, cid) !=
+		    2) {
 			fpkg_warnf("cannot parse ref '%s'", c->ref);
 			rc = -1;
 			continue;
 		}
 		if (strcmp(ctype, "extension") == 0) {
-			// The extension installer takes the remote from the ref, so
-			// the resolved one is spelled on when the row has none.
+			// The extension installer takes the remote from the
+			// ref, so the resolved one is spelled on when the row
+			// has none.
 			char eref[768];
 			char* erem = NULL;
 			if (ref_body(c->ref) == c->ref) {
 				erem = remote_for_ref(use_remote, c->ref);
 				snprintf(eref, sizeof(eref), "%s:%s",
-					 erem != NULL ? erem : "",
-					 c->ref);
+					 erem != NULL ? erem : "", c->ref);
 			} else {
 				snprintf(eref, sizeof(eref), "%s", c->ref);
 			}
@@ -581,9 +583,8 @@ int changeset_apply(flatpkg_changeset_t* cs, const char* remote) {
 			ir.arch = xstrdup(host_arch());
 		}
 		if (!ir.branch) ir.branch = xstrdup("stable");
-		char* iremote =
-			ir.remote ? xstrdup(ir.remote)
-				  : remote_for_ref(use_remote, c->ref);
+		char* iremote = ir.remote ? xstrdup(ir.remote)
+					  : remote_for_ref(use_remote, c->ref);
 		if (iremote == NULL) {
 			fpkg_errorf("no remote for %s", c->ref);
 			rc = -1;
@@ -598,8 +599,9 @@ int changeset_apply(flatpkg_changeset_t* cs, const char* remote) {
 				 ir.branch ? ir.branch : "");
 			history_append("install", c->ref, NULL, c->new_version);
 			if (runtime_only && !cs_ext_install_planned(cs, &ir)) {
-				// Expansion turned the runtime's extensions into rows; fall back to
-				// the sweep only when it found none.
+				// Expansion turned the runtime's extensions
+				// into rows; fall back to the sweep only when
+				// it found none.
 				remote_refs_t* rr = remote_refs_cached(
 					iremote, "Looking up extensions");
 				if (rr && !rr->failed)

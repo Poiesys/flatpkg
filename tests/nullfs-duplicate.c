@@ -19,9 +19,7 @@
 static char A[PATH_MAX], B[PATH_MAX], T1[PATH_MAX], NOENT[PATH_MAX];
 static int fails;
 
-static int
-run_tool(const char *tool, char *const argv[])
-{
+static int run_tool(const char* tool, char* const argv[]) {
 	pid_t pid = fork();
 	int status = 0;
 
@@ -29,57 +27,46 @@ run_tool(const char *tool, char *const argv[])
 		execv(tool, argv);
 		_exit(127);
 	}
-	if (pid < 0 || waitpid(pid, &status, 0) < 0)
-		return -1;
-	if (!WIFEXITED(status))
-		return -1;
+	if (pid < 0 || waitpid(pid, &status, 0) < 0) return -1;
+	if (!WIFEXITED(status)) return -1;
 	return WEXITSTATUS(status);
 }
 
-static int
-try_mount(const char *from, const char *to)
-{
-	char *argv[] = { (char *)"/sbin/mount_nullfs", (char *)from,
-	    (char *)to, NULL };
+static int try_mount(const char* from, const char* to) {
+	char* argv[] = {(char*)"/sbin/mount_nullfs", (char*)from, (char*)to,
+			NULL};
 
 	return run_tool("/sbin/mount_nullfs", argv);
 }
 
-static void
-umount_all(const char *to)
-{
-	char *argv[] = { (char *)"/sbin/umount", (char *)to, NULL };
+static void umount_all(const char* to) {
+	char* argv[] = {(char*)"/sbin/umount", (char*)to, NULL};
 
-	while (run_tool("/sbin/umount", argv) == 0)
-		;
+	while (run_tool("/sbin/umount", argv) == 0);
 }
 
-static void
-check(const char *what, bool got, bool want)
-{
+static void check(const char* what, bool got, bool want) {
 	printf("%-56s %s\n", what, got == want ? "ok" : "FAIL");
-	if (got != want)
-		fails++;
+	if (got != want) fails++;
 }
 
 /* The kernel must agree with the prediction: refused when the guard says
  * "already mounted there", mounted otherwise. */
-static void
-check_kernel(const char *what, const char *from, const char *to, bool mounted)
-{
+static void check_kernel(const char* what, const char* from, const char* to,
+			 bool mounted) {
 	int rc = try_mount(from, to);
 
 	check(what, rc != 0, mounted);
 }
 
-int
-main(int argc, char **argv)
-{
-	const char *root = argc > 1 ? argv[1] : "/tmp/flatpkg-nullfs-test";
+int main(int argc, char** argv) {
+	const char* root = argc > 1 ? argv[1] : "/tmp/flatpkg-nullfs-test";
 	char cmd[PATH_MAX * 2], p[PATH_MAX];
 
-	snprintf(cmd, sizeof(cmd), "rm -rf '%s' && mkdir -p '%s/A' '%s/B' "
-	    "'%s/T1'", root, root, root, root);
+	snprintf(cmd, sizeof(cmd),
+		 "rm -rf '%s' && mkdir -p '%s/A' '%s/B' "
+		 "'%s/T1'",
+		 root, root, root, root);
 	if (system(cmd) != 0) {
 		fprintf(stderr, "cannot prepare %s\n", root);
 		return 2;
@@ -99,7 +86,7 @@ main(int argc, char **argv)
 	check("A at T1 -> true", nullfs_already_mounted(A, T1), true);
 	check_kernel("kernel refuses A again (EDEADLK)", A, T1, true);
 	check("other source B at T1 -> false", nullfs_already_mounted(B, T1),
-	    false);
+	      false);
 	check_kernel("kernel accepts B over A", B, T1, false);
 
 	/* Topmost is B; A is the covered lower and may be mounted again. */
@@ -114,10 +101,10 @@ main(int argc, char **argv)
 	/* Degenerate and non-existent paths. */
 	check("source == target -> true", nullfs_already_mounted(T1, T1), true);
 	check("missing target -> false", nullfs_already_mounted(A, NOENT),
-	    false);
+	      false);
 	snprintf(p, sizeof(p), "%s/./A/", root);
 	check("non-canonical source -> true", nullfs_already_mounted(p, T1),
-	    true);
+	      true);
 
 	umount_all(T1);
 	printf("%s\n", fails == 0 ? "ALL OK" : "FAILURES");

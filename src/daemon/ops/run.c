@@ -129,10 +129,12 @@ int cmd_run(const char* app_id, char* const extra_argv[],
 		free(meta.command);
 		meta.command = strdup(opts->command);
 	}
-	if (sb.runtime_only && (meta.command == NULL || *meta.command == '\0')) {
-		fpkg_errorf("'%s' is a runtime; pass --command to run a program "
-			    "from it",
-			    sb.app_id);
+	if (sb.runtime_only &&
+	    (meta.command == NULL || *meta.command == '\0')) {
+		fpkg_errorf(
+			"'%s' is a runtime; pass --command to run a program "
+			"from it",
+			sb.app_id);
 		fp_metadata_free(&meta);
 		free(sb.app_id);
 		free(sb.app_files_dir);

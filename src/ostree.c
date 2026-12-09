@@ -116,14 +116,16 @@ static int capture_child(pid_t pid, int outfd, int errfd, tool_res_t* res,
 								  arg);
 						else
 							buf_append_capped(
-								&res->out, &ocap,
-								&olen, &ostopped,
-								chunk, (size_t)r);
+								&res->out,
+								&ocap, &olen,
+								&ostopped,
+								chunk,
+								(size_t)r);
 					} else {
 						buf_append_capped(
-							&res->err, &ecap,
-							&elen, &estopped,
-							chunk, (size_t)r);
+							&res->err, &ecap, &elen,
+							&estopped, chunk,
+							(size_t)r);
 						if (cb)
 							line_feed(&lbe, chunk,
 								  (size_t)r, cb,
@@ -160,9 +162,11 @@ static int capture_child(pid_t pid, int outfd, int errfd, tool_res_t* res,
 				reaped = 1;
 				res->rc = 127;
 			} else if (done[0] && done[1]) {
-				// Both stdio streams closed while the child still runs: the tool is
-				// working, so keep waiting - breaking out leaves rc at -1 and
-				// reports a failure for a pull that then succeeds.
+				// Both stdio streams closed while the child
+				// still runs: the tool is working, so keep
+				// waiting - breaking out leaves rc at -1 and
+				// reports a failure for a pull that then
+				// succeeds.
 				w = waitpid(pid, &status, 0);
 				if (w == pid) {
 					reaped = 1;
@@ -178,11 +182,12 @@ static int capture_child(pid_t pid, int outfd, int errfd, tool_res_t* res,
 			}
 		} else {
 			if (done[0] && done[1]) break;
-			// The child has exited, so its own writes are complete and
-			// its status is known.  A descendant holding the pipes open
-			// and silent must not fail the command; signalling a reaped
-			// pid could hit a recycled one.  Drain a little trailing
-			// output, then return with the child's status.
+			// The child has exited, so its own writes are complete
+			// and its status is known.  A descendant holding the
+			// pipes open and silent must not fail the command;
+			// signalling a reaped pid could hit a recycled one.
+			// Drain a little trailing output, then return with the
+			// child's status.
 			if (++grace > 10) break;
 		}
 
@@ -331,8 +336,7 @@ fail_argv:
 // Run the ostree CLI with argv. res->rc is the tool's exit status when
 // it ran (any rc), -1 when it could not be started.
 int ostree_run_cb(char* const argv[], tool_res_t* res, tool_line_cb cb,
-			 void* arg, void (*tick)(void* tick_arg),
-			 void* tick_arg) {
+		  void* arg, void (*tick)(void* tick_arg), void* tick_arg) {
 	tool_res_init(res);
 
 	// FLATPKG_OSTREE_VERBOSE=1 turns on ostree's own -v chatter.
@@ -592,15 +596,10 @@ static void* pull_thread(void* arg) {
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
 	char refhdr[600];
 	flatpak_ref_header(job->refstr, refhdr, sizeof(refhdr));
-	char* argv[] = {"ostree",
-			"pull",
-			"--disable-fsync",
-			repo_arg,
-			refhdr,
-			"--",
-			(char*)job->remote,
-			(char*)job->refstr,
-			NULL};
+	char* argv[] = {
+		"ostree", "pull", "--disable-fsync",  repo_arg,
+		refhdr,	  "--",	  (char*)job->remote, (char*)job->refstr,
+		NULL};
 
 	tool_res_t res;
 	fp_bar_t pb = fp_bar_init(FPKG_MODULE, "", job->label, 100);
@@ -709,8 +708,7 @@ static const char* pull_name(const char* refstr) {
 	snprintf(out, sizeof(out), "%s:%s", id, branch);
 	return out;
 }
-void pull_job_init(pull_job_t* job, const char* remote,
-			  const char* refstr) {
+void pull_job_init(pull_job_t* job, const char* remote, const char* refstr) {
 	assert(job != NULL);
 	assert(remote != NULL);
 	job->remote = xstrdup(remote);
@@ -778,8 +776,8 @@ int tool_pull(const char* remote, const char* refstr) {
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
 	char refhdr[600];
 	flatpak_ref_header(refstr, refhdr, sizeof(refhdr));
-	char* argv[] = {"ostree",      "pull",	   "--disable-fsync",
-			repo_arg,      refhdr,	   "--",
+	char* argv[] = {"ostree",      "pull",	      "--disable-fsync",
+			repo_arg,      refhdr,	      "--",
 			(char*)remote, (char*)refstr, NULL};
 	char label[640];
 	snprintf(label, sizeof(label), "Pulling %s", pull_name(refstr));
@@ -796,10 +794,16 @@ int tool_pull_metadata(const char* remote, const char* refstr) {
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
 	char refhdr[600];
 	flatpak_ref_header(refstr, refhdr, sizeof(refhdr));
-	char* argv[] = {
-		"ostree",	   "pull",	  "--commit-metadata-only",
-		"--disable-fsync", repo_arg,	  refhdr,
-		"--",		   (char*)remote, (char*)refstr, NULL};
+	char* argv[] = {"ostree",
+			"pull",
+			"--commit-metadata-only",
+			"--disable-fsync",
+			repo_arg,
+			refhdr,
+			"--",
+			(char*)remote,
+			(char*)refstr,
+			NULL};
 	char label[640];
 	snprintf(label, sizeof(label), "fetching %s metadata", refstr);
 	return tool_ok_bar_q(argv, "ostree pull", label, true);
@@ -810,8 +814,8 @@ static int tool_rev_parse_impl(const tool_ctx_t* tc, const char* refstr,
 			       char* commit_out, size_t len, bool quiet) {
 	char repo_arg[PATH_MAX + 32];
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc->repo);
-	char* argv[] = {"ostree", "rev-parse", repo_arg, "--", (char*)refstr,
-			NULL};
+	char* argv[] = {"ostree", "rev-parse",	 repo_arg,
+			"--",	  (char*)refstr, NULL};
 	tool_res_t res;
 	if (ostree_run(argv, &res) != 0) {
 		tool_res_free(&res);
@@ -835,12 +839,12 @@ static int tool_rev_parse_impl(const tool_ctx_t* tc, const char* refstr,
 	tool_res_free(&res);
 	return 0;
 }
-int tool_rev_parse(const tool_ctx_t* tc, const char* refstr,
-			  char* commit_out, size_t len) {
+int tool_rev_parse(const tool_ctx_t* tc, const char* refstr, char* commit_out,
+		   size_t len) {
 	return tool_rev_parse_impl(tc, refstr, commit_out, len, false);
 }
-int tool_rev_probe(const tool_ctx_t* tc, const char* refstr,
-			  char* commit_out, size_t len) {
+int tool_rev_probe(const tool_ctx_t* tc, const char* refstr, char* commit_out,
+		   size_t len) {
 	return tool_rev_parse_impl(tc, refstr, commit_out, len, true);
 }
 // True when the nearest ancestor of `path` that exists is under the store.
@@ -867,8 +871,8 @@ static bool store_parent_contained(const char* path) {
 }
 
 int deploy_checkout(const tool_ctx_t* tc, const char* type,
-			   const fpkg_ref_t* ref, const char* commit,
-			   char* deploy_out, size_t outlen) {
+		    const fpkg_ref_t* ref, const char* commit, char* deploy_out,
+		    size_t outlen) {
 	char host_deploy[PATH_MAX];
 	snprintf(host_deploy, sizeof(host_deploy), "%s/%s/%s/%s/%s/%s",
 		 store_root(), type, ref->id, ref->arch,
@@ -898,9 +902,9 @@ int deploy_checkout(const tool_ctx_t* tc, const char* type,
 	snprintf(jail_deploy, sizeof(jail_deploy), "/ostree/%s/%s/%s/%s/%s",
 		 type, ref->id, ref->arch, ref->branch ? ref->branch : "",
 		 commit);
-	char* argv[] = {"ostree",      "checkout",     "-U",
-			"-M",	       "--fsync=none", repo_arg,
-			"--",	       (char*)commit,  jail_deploy, NULL};
+	char* argv[] = {"ostree",	"checkout", "-U", "-M",
+			"--fsync=none", repo_arg,   "--", (char*)commit,
+			jail_deploy,	NULL};
 	// -U = OSTREE_REPO_CHECKOUT_MODE_USER: skip the chown/xattr init
 	// that, as root, would make the deploy unreadable by the app.
 	// A bar, not a spinner: the worker's spinner never reaches the caller,
@@ -1010,8 +1014,7 @@ int confirm_proceed(int assume_yes) {
 		       : 1;
 }
 bool g_fetch_quiet;
-char** fetch_remote_refs(const char* remote, size_t* n_out,
-				fp_spin_t* sp) {
+char** fetch_remote_refs(const char* remote, size_t* n_out, fp_spin_t* sp) {
 	assert(remote != NULL);
 	assert(n_out != NULL);
 	*n_out = 0;
@@ -1061,9 +1064,9 @@ char** fetch_remote_refs(const char* remote, size_t* n_out,
 	char* save = NULL;
 	for (char* line = strtok_r(res.out, "\n", &save); line;
 	     line = strtok_r(NULL, "\n", &save)) {
-		// "ostree remote refs" prints "flathub:app/name/arch/branch"; a local
-		// repo's own refs carry no prefix, and stripping one there would eat
-		// the part of the name before the first slash.
+		// "ostree remote refs" prints "flathub:app/name/arch/branch"; a
+		// local repo's own refs carry no prefix, and stripping one
+		// there would eat the part of the name before the first slash.
 		if (!is_local) {
 			char* colon = strchr(line, ':');
 			if (colon) {
@@ -1085,14 +1088,14 @@ char* commit_xa_metadata(const char* commit) {
 	tool_ctx_init(&tc);
 	char repo_arg[PATH_MAX + 32];
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
-	char* argv[] = {
-		"ostree", "show",	 "--print-metadata-key=xa.metadata",
-		repo_arg, "--",		 (char*)commit, NULL};
+	char* argv[] = {"ostree", "show", "--print-metadata-key=xa.metadata",
+			repo_arg, "--",	  (char*)commit,
+			NULL};
 	tool_res_t res;
 	char* body = NULL;
 	if (ostree_run(argv, &res) == 0 && res.out_too_big) {
-		// Half a metadata document reads as a complete one with the keys
-		// after the cut missing.
+		// Half a metadata document reads as a complete one with the
+		// keys after the cut missing.
 		fpkg_errorf("commit metadata is larger than %u bytes",
 			    (unsigned)FPKG_TOOL_CAPTURE_MAX);
 		tool_res_free(&res);
@@ -1116,8 +1119,8 @@ char* cat_commit_metadata(const char* commit) {
 	tool_ctx_init(&tc);
 	char repo_arg[PATH_MAX + 32];
 	snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", tc.repo);
-	char* argv[] = {"ostree",      "cat",	   repo_arg,
-			"--",	       (char*)commit, "metadata", NULL};
+	char* argv[] = {"ostree",      "cat",	   repo_arg, "--",
+			(char*)commit, "metadata", NULL};
 	tool_res_t res;
 	if (ostree_run(argv, &res) != 0) {
 		tool_res_free(&res);
@@ -1162,16 +1165,15 @@ int ostree_fetch_ref_metadata(const char* remote, const char* request,
 	const char* rbody = strchr(request, ':');
 
 	rbody = rbody != NULL ? rbody + 1 : request;
-	const char* kind = strncmp(rbody, "runtime/", 8) == 0 ? "runtime"
-			   : strncmp(rbody, "extension/", 10) == 0
-				   ? "extension"
-				   : "app";
+	const char* kind = strncmp(rbody, "runtime/", 8) == 0	   ? "runtime"
+			   : strncmp(rbody, "extension/", 10) == 0 ? "extension"
+								   : "app";
 	char refstr[512];
 	// A solver extension row is spelled extension/<id>, but the remote
 	// publishes that ref under runtime/<id>.  Keep "extension" for the
 	// metadata rules below and use "runtime" for the ref itself.
-	ref_full(&r, strcmp(kind, "extension") == 0 ? "runtime" : kind,
-		 refstr, sizeof(refstr));
+	ref_full(&r, strcmp(kind, "extension") == 0 ? "runtime" : kind, refstr,
+		 sizeof(refstr));
 
 	char* rem = NULL;
 	if (remote != NULL && *remote != '\0') {
@@ -1209,8 +1211,8 @@ int ostree_fetch_ref_metadata(const char* remote, const char* request,
 			char refhdr[600];
 			flatpak_ref_header(refstr, refhdr, sizeof(refhdr));
 			char* argv[] = {"ostree", "pull", "--disable-fsync",
-					repo_arg, refhdr, "--", rem, refstr,
-					NULL};
+					repo_arg, refhdr, "--",
+					rem,	  refstr, NULL};
 			tool_res_t res;
 			if (ostree_run(argv, &res) != 0 || res.rc != 0) {
 				tool_res_free(&res);
@@ -1327,8 +1329,8 @@ void ostree_summary_cache_own(void) {
 	store_path(tmpdir, sizeof(tmpdir), "repo/tmp");
 	tfd = open(tmpdir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (tfd < 0) return;
-	cd = openat(tfd, "cache", O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
-					 O_CLOEXEC);
+	cd = openat(tfd, "cache",
+		    O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	close(tfd);
 	if (cd < 0) return;
 	if (fstat(cd, &st) != 0 || !S_ISDIR(st.st_mode)) {
@@ -1337,8 +1339,8 @@ void ostree_summary_cache_own(void) {
 	}
 	(void)fchmod(cd, 0755);
 	(void)fchown(cd, 0, 0);
-	dfd = openat(cd, "summaries", O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
-					   O_CLOEXEC);
+	dfd = openat(cd, "summaries",
+		     O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	close(cd);
 	if (dfd < 0) return;
 	if (fstat(dfd, &st) != 0 || !S_ISDIR(st.st_mode)) {
@@ -1366,8 +1368,7 @@ void ostree_summary_cache_own(void) {
 			// A name root cannot open as itself (a symlink, or
 			// something that is not a regular file) was not
 			// written by root: drop it.
-			if (errno != ENOENT)
-				(void)unlinkat(dfd, de->d_name, 0);
+			if (errno != ENOENT) (void)unlinkat(dfd, de->d_name, 0);
 			continue;
 		}
 		if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
@@ -1392,7 +1393,8 @@ static char* summary_xa_metadata(const char* remote, const char* refstr) {
 	store_path(path, sizeof(path), "repo/tmp/cache/summaries/%s", remote);
 	GBytes* bytes = summary_cache_bytes(path);
 	if (bytes == NULL) {
-		fpkg_debugf("summary cache %s is not root's; ignoring it", path);
+		fpkg_debugf("summary cache %s is not root's; ignoring it",
+			    path);
 		return NULL;
 	}
 	GVariant* sum = g_variant_new_from_bytes(
@@ -1451,8 +1453,8 @@ char* summary_ref_commit(const char* remote, const char* refstr) {
 		tool_res_t res;
 
 		snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", local);
-		char* argv[] = {"ostree", "rev-parse", repo_arg, "--",
-				(char*)refstr, NULL};
+		char* argv[] = {"ostree", "rev-parse",	 repo_arg,
+				"--",	  (char*)refstr, NULL};
 		if (ostree_run(argv, &res) != 0 || res.rc != 0 || !res.out ||
 		    !*res.out) {
 			tool_res_free(&res);
@@ -1467,7 +1469,8 @@ char* summary_ref_commit(const char* remote, const char* refstr) {
 	store_path(path, sizeof(path), "repo/tmp/cache/summaries/%s", remote);
 	GBytes* bytes = summary_cache_bytes(path);
 	if (bytes == NULL) {
-		fpkg_debugf("summary cache %s is not root's; ignoring it", path);
+		fpkg_debugf("summary cache %s is not root's; ignoring it",
+			    path);
 		return NULL;
 	}
 	GVariant* sum = g_variant_new_from_bytes(
@@ -1507,8 +1510,7 @@ char* summary_ref_commit(const char* remote, const char* refstr) {
 }
 // Try the local summary cache first (no network) and refresh the
 // summary, which may hit the network, only on a miss.
-char* summary_ref_metadata_text(const char* remote,
-				       const char* refstr) {
+char* summary_ref_metadata_text(const char* remote, const char* refstr) {
 	// A local repository has no summary cache; the commit is local too, so
 	// its metadata can be read straight out of it.
 	char local[PATH_MAX];
@@ -1520,8 +1522,8 @@ char* summary_ref_metadata_text(const char* remote,
 		tool_res_t res;
 
 		snprintf(repo_arg, sizeof(repo_arg), "--repo=%s", local);
-		char* argv[] = {"ostree", "cat", repo_arg, "--", commit,
-				"metadata", NULL};
+		char* argv[] = {"ostree", "cat",      repo_arg, "--",
+				commit,	  "metadata", NULL};
 		int rc = ostree_run(argv, &res);
 
 		// argv kept the pointer: free it only after the child ran.
@@ -1537,8 +1539,8 @@ char* summary_ref_metadata_text(const char* remote,
 	char* body = summary_xa_metadata(remote, refstr);
 	if (body != NULL) {
 		// An empty xa.cache entry says the summary has no metadata for
-		// this ref; fall through to the commit so the info view gets the
-		// real thing instead of an empty string.
+		// this ref; fall through to the commit so the info view gets
+		// the real thing instead of an empty string.
 		if (*body != '\0') return body;
 		free(body);
 	}
@@ -1560,7 +1562,7 @@ const char* ref_body(const char* ref) {
 	const char* slash = strchr(ref, '/');
 
 	return (colon != NULL && (slash == NULL || colon < slash)) ? colon + 1
-								  : ref;
+								   : ref;
 }
 
 // Does this remote's summary carry the ref?  Extensions are published as
@@ -1569,8 +1571,7 @@ static bool remote_has_ref(const char* remote, const char* ref) {
 	char want[512];
 	remote_refs_t* rr;
 
-	snprintf(want, sizeof(want), "%s",
-		 ref_body(ref));
+	snprintf(want, sizeof(want), "%s", ref_body(ref));
 	if (strncmp(want, "extension/", 10) == 0) {
 		char tmp[512];
 		snprintf(tmp, sizeof(tmp), "runtime/%s", want + 10);
@@ -1588,7 +1589,8 @@ static bool remote_has_ref(const char* remote, const char* ref) {
 // com.nvidia.geforcenow, flathub has org.freedesktop.Platform - so the plan's
 // remote is a preference, not the answer.  Nothing found keeps the preference.
 char* remote_for_ref(const char* prefer, const char* ref) {
-	if (prefer != NULL && remote_has_ref(prefer, ref)) return xstrdup(prefer);
+	if (prefer != NULL && remote_has_ref(prefer, ref))
+		return xstrdup(prefer);
 	size_t n = 0;
 	char** remotes = list_remotes(&n);
 
@@ -1762,7 +1764,7 @@ bool ostree_deploy_referenced(const char* ref) {
 // One remove executor for changeset_apply().  The plan owns the world and
 // the table; this does only the store work after confirmation.
 int find_deploy_dir(const char* type, const fpkg_ref_t* r, char* out,
-			   size_t len) {
+		    size_t len) {
 	assert(type != NULL);
 	assert(r != NULL);
 	assert(out != NULL);
@@ -1825,7 +1827,7 @@ bool is_commit_dir_name(const char* name) {
 	return true;
 }
 int collect_commit_dirs(const char* branch_dir, bool newest_first,
-			       commit_dir_t** out) {
+			commit_dir_t** out) {
 	assert(branch_dir != NULL);
 	*out = NULL;
 	DIR* bd = opendir(branch_dir);

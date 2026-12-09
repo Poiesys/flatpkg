@@ -28,20 +28,20 @@ typedef struct {
 	int conn;
 	uid_t uid;
 	gid_t gid;
-	uint32_t seq;	 // per-connection event sequence
-	uint64_t op_id;	 // the running operation, 0 when none
+	uint32_t seq;	// per-connection event sequence
+	uint64_t op_id; // the running operation, 0 when none
 	bool hello;
-	char client[65]; // the caller's declared state namespace
+	char client[65];	// the caller's declared state namespace
 	char* client_files[16]; // files this connection declared
 	size_t nclient_files;
-	bool dead; // the client went away; keep going, stop writing
-	bool bus_lost;	  // the broker went away; the operation still answers
-	bool subscribed;  // this connection follows at least one topic
+	bool dead;	 // the client went away; keep going, stop writing
+	bool bus_lost;	 // the broker went away; the operation still answers
+	bool subscribed; // this connection follows at least one topic
 	int nsubs;
 	time_t last_client; // when this connection last asked for something
 	int stdio[FP_STDIO_FDS]; // the caller's stdin, stdout, stderr
 	bool have_stdio;
-	uint32_t pending_sub;	  // request waiting for the broker's ack
+	uint32_t pending_sub; // request waiting for the broker's ack
 	uint32_t pending_cancel;
 	size_t bad_frames; // malformed requests seen on this connection
 } wctx_t;
@@ -70,31 +70,16 @@ static uint64_t fresh_op_id(void) {
 
 // The worker runs as root, so a caller-sent name is one root's tools read:
 // no PATH, LD_PRELOAD, HOME or FLATPKG_STORE crosses.
-static const char* const env_allow[] = {"XDG_RUNTIME_DIR",
-					"XDG_CURRENT_DESKTOP",
-					"DISPLAY",
-					"WAYLAND_DISPLAY",
-					"DBUS_SESSION_BUS_ADDRESS",
-					"DBUS_SYSTEM_BUS_ADDRESS",
-					"AT_SPI_BUS_ADDRESS",
-					"LC_ALL",
-					"LC_MESSAGES",
-					"LANG",
-					// A TUI wants the caller's terminal and colour
-					// capability, not a terminfo-less default.
-					"TERM",
-					"COLORTERM",
-					"SSH_AUTH_SOCK",
-					"PULSE_SERVER",
-					"PULSE_RUNTIME_PATH",
-					"PULSE_CLIENTCONFIG",
-					"CUPS_SERVER",
-					"PCSCLITE_CSOCK_NAME",
-					"FLATPKG_NO_SHIMS",
-					"FLATPKG_OSTREE_VERBOSE",
-					"FLATPKG_FILECHOOSER_TIMEOUT",
-					"FLATPAK_GL_DRIVERS",
-					NULL};
+static const char* const env_allow[] = {
+	"XDG_RUNTIME_DIR", "XDG_CURRENT_DESKTOP", "DISPLAY", "WAYLAND_DISPLAY",
+	"DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS",
+	"AT_SPI_BUS_ADDRESS", "LC_ALL", "LC_MESSAGES", "LANG",
+	// A TUI wants the caller's terminal and colour
+	// capability, not a terminfo-less default.
+	"TERM", "COLORTERM", "SSH_AUTH_SOCK", "PULSE_SERVER",
+	"PULSE_RUNTIME_PATH", "PULSE_CLIENTCONFIG", "CUPS_SERVER",
+	"PCSCLITE_CSOCK_NAME", "FLATPKG_NO_SHIMS", "FLATPKG_OSTREE_VERBOSE",
+	"FLATPKG_FILECHOOSER_TIMEOUT", "FLATPAK_GL_DRIVERS", NULL};
 
 static bool env_value_ok(const char* v, uid_t uid, const char* name) {
 	size_t n = strlen(v);
@@ -130,13 +115,9 @@ static void worker_env_apply(char* const* vars, size_t n, uid_t uid) {
 }
 
 // Broker cancel: the flag is polled by the long operations.
-static void on_cancel(int sig) {
-	fpkg_cancel_flag = 1;
-}
+static void on_cancel(int sig) { fpkg_cancel_flag = 1; }
 
-static void on_client_gone(int sig) {
-	fpkg_client_mark_gone();
-}
+static void on_client_gone(int sig) { fpkg_client_mark_gone(); }
 
 static void send_ack(wctx_t* c, uint32_t id, const fp_ack_t* a) {
 	nvlist_t* nvl = NULL;
@@ -194,16 +175,15 @@ static void send_event(wctx_t* c, fp_event_t* ev) {
 	ev->topic = topic;
 	ev->op_id = c->op_id;
 	if (fp_event_encode(&nvl, c->seq++, ev) != FP_P_OK) return;
-	if (!c->dead && fp_frame_send(c->conn, nvl) != FP_P_OK)
-		c->dead = true;
+	if (!c->dead && fp_frame_send(c->conn, nvl) != FP_P_OK) c->dead = true;
 	{
 		size_t len = 0;
 		void* blob = nvlist_pack(nvl, &len);
 
 		if (blob != NULL) {
 			(void)bus_publish(topic, blob, len);
-			// `op` is the firehose: a watcher that does not yet know
-			// an op id can follow every operation.
+			// `op` is the firehose: a watcher that does not yet
+			// know an op id can follow every operation.
 			if (strcmp(topic, "op") != 0)
 				(void)bus_publish("op", blob, len);
 			free(blob);
@@ -301,7 +281,8 @@ static const char* nz(const char* s) {
 }
 
 // The bundle is copied from the descriptor into a root-only file and installed
-// from there: what is installed is what was handed over, and no caller name is opened.
+// from there: what is installed is what was handed over, and no caller name is
+// opened.
 
 #define BUNDLE_MAX_BYTES ((off_t)16 << 30)
 
@@ -362,7 +343,8 @@ done:
 }
 
 // run: the app's stdio are the caller's descriptors (FP_REQ_STDIO, made 0-2),
-// so its output never goes through the daemon; forwarded fds keep their numbers.
+// so its output never goes through the daemon; forwarded fds keep their
+// numbers.
 
 // The app must not outlive the request: this watcher sends the worker SIGHUP
 // when the client's end closes, and cmd_run turns that into termination.
@@ -370,8 +352,9 @@ static pid_t watch_client(int conn) {
 	const pid_t wpid = getpid();
 	pid_t mon = fork();
 	if (mon != 0) return mon;
-	// Only the connection is watched: an inherited terminal or pty end is another
-	// holder when the app exits, and FreeBSD then loses queued output.
+	// Only the connection is watched: an inherited terminal or pty end is
+	// another holder when the app exits, and FreeBSD then loses queued
+	// output.
 	for (int fd = 0; fd < conn; fd++) close(fd);
 	closefrom(conn + 1);
 	for (;;) {
@@ -408,8 +391,9 @@ static bool forward_parse(const char* s, int* targets, size_t* n) {
 	return true;
 }
 
-// Which of the caller's stdio descriptors are terminals (bit i for descriptor i),
-// decided on the descriptors: a client cannot hand over a tty it denies having.
+// Which of the caller's stdio descriptors are terminals (bit i for descriptor
+// i), decided on the descriptors: a client cannot hand over a tty it denies
+// having.
 static unsigned stdio_tty_mask(const wctx_t* c) {
 	unsigned m = 0;
 	for (int i = 0; i < FP_STDIO_FDS; i++)
@@ -490,8 +474,9 @@ static void stdio_release(wctx_t* c, int saved[FP_STDIO_FDS]) {
 	c->have_stdio = false;
 }
 
-// The terminal of one request whose caller has one: a pty of ours, with the mask
-// after the colon saying which app descriptors are it; a mixture keeps its file elsewhere.
+// The terminal of one request whose caller has one: a pty of ours, with the
+// mask after the colon saying which app descriptors are it; a mixture keeps its
+// file elsewhere.
 static int terminal_open(int* master, int* slave, unsigned mask) {
 	int size_fd = -1;
 	char fds[8];
@@ -528,8 +513,9 @@ static int terminal_open(int* master, int* slave, unsigned mask) {
 
 // The next request on this connection must not find this one's terminal.
 static void terminal_close(int master, int slave) {
-	// sandbox_release_app_tty() closes the slave once the app has its own copy and
-	// unsets the variable, so it is ours only when the launch never forked.
+	// sandbox_release_app_tty() closes the slave once the app has its own
+	// copy and unsets the variable, so it is ours only when the launch
+	// never forked.
 	const char* unreleased = cli_getenv("FLATPKG_APP_TTY");
 	bool slave_is_ours = unreleased != NULL && *unreleased != '\0';
 	(void)unsetenv("FLATPKG_APP_TTY");
@@ -581,8 +567,8 @@ static int run_app(wctx_t* c, const fp_req_t* r, const int* targets,
 
 	if (stdio_adopt(c, saved) != 0) goto out;
 
-	// Move every source above the saved stdio before applying any target, or one
-	// target's dup2 could close a source another target still needs.
+	// Move every source above the saved stdio before applying any target,
+	// or one target's dup2 could close a source another target still needs.
 	for (size_t i = 0; i < ntargets; i++) {
 		if (fds[i] == targets[i]) continue;
 		int h = fcntl(fds[i], F_DUPFD_CLOEXEC,
@@ -616,8 +602,9 @@ static int run_app(wctx_t* c, const fp_req_t* r, const int* targets,
 		(void)unsetenv("FLATPKG_FORWARD_FDS");
 	}
 
-	// Started before the pty exists so it cannot inherit the slave: a copy held there
-	// is another holder when the session leader exits and FreeBSD drops queued output.
+	// Started before the pty exists so it cannot inherit the slave: a copy
+	// held there is another holder when the session leader exits and
+	// FreeBSD drops queued output.
 	pid_t mon = watch_client(c->conn);
 	if (tty_mask != 0 &&
 	    terminal_open(&pty_master, &pty_slave, tty_mask) != 0) {
@@ -633,8 +620,9 @@ out:
 	fflush(stderr);
 	(void)unsetenv("FLATPKG_FORWARD_FDS");
 	terminal_close(pty_master, pty_slave);
-	// The app has its own copy across the exec; these are ours. A target may use a
-	// stdio number, so retire that slot first and never close a number twice.
+	// The app has its own copy across the exec; these are ours. A target
+	// may use a stdio number, so retire that slot first and never close a
+	// number twice.
 	for (size_t i = 0; i < ntargets; i++) {
 		if (fds[i] < 0) continue;
 		for (int k = 0; k < FP_STDIO_FDS; k++)
@@ -705,8 +693,8 @@ static void run_request(wctx_t* c, uint32_t id, fp_req_t* r, int* fds,
 			"run needs the caller's stdio first (STDIO)");
 		return;
 	}
-	// A terminal gets a pty of ours (the caller's own is relayed, never handed over);
-	// a file or pipe is handed over as it is.
+	// A terminal gets a pty of ours (the caller's own is relayed, never
+	// handed over); a file or pipe is handed over as it is.
 	if (!forward_parse(r->u.run.forward, targets, &ntargets) ||
 	    ntargets != nfds) {
 		for (size_t i = 0; i < nfds; i++) close(fds[i]);
@@ -889,12 +877,23 @@ static void changeset_announce(const flatpkg_changeset_t* cs) {
 		const flatpkg_change_t* row = &cs->items[k];
 		const char* action = NULL;
 		switch (row->type) {
-		case FP_CHANGE_INSTALL: action = "install"; break;
-		case FP_CHANGE_UPGRADE: action = "upgrade"; break;
-		case FP_CHANGE_DOWNGRADE: action = "downgrade"; break;
-		case FP_CHANGE_REMOVE: action = "remove"; break;
-		case FP_CHANGE_REINSTALL: action = "reinstall"; break;
-		default: break;
+		case FP_CHANGE_INSTALL:
+			action = "install";
+			break;
+		case FP_CHANGE_UPGRADE:
+			action = "upgrade";
+			break;
+		case FP_CHANGE_DOWNGRADE:
+			action = "downgrade";
+			break;
+		case FP_CHANGE_REMOVE:
+			action = "remove";
+			break;
+		case FP_CHANGE_REINSTALL:
+			action = "reinstall";
+			break;
+		default:
+			break;
 		}
 		if (action != NULL && event_ref_ok(row->ref))
 			emit_store(action, row->ref);
@@ -960,8 +959,7 @@ static void prefetch_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 	op_finish(c, rc, "prefetch failed");
 }
 
-static void list_commits_request(wctx_t* c, uint32_t id,
-				  const fp_req_t* r) {
+static void list_commits_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 	const char* ref = nz(r->u.list_commits.ref);
 
 	if (ref == NULL) {
@@ -1026,12 +1024,11 @@ static int local_ref_info_as_caller(wctx_t* c, const char* remote,
 		close(fds[0]);
 		// A failed drop is fatal; a child that kept root's groups would
 		// read the repository with more rights than the caller has.
-		if (pw == NULL ||
-		    initgroups(pw->pw_name, c->gid) != 0 ||
+		if (pw == NULL || initgroups(pw->pw_name, c->gid) != 0 ||
 		    setgid(c->gid) != 0 || setuid(c->uid) != 0)
 			_exit(127);
-		int rc = fp_repo_local_ref_info(store_root(), remote, ref, commit,
-						kinds, r, cm, &md, &er);
+		int rc = fp_repo_local_ref_info(store_root(), remote, ref,
+						commit, kinds, r, cm, &md, &er);
 		size_t mdlen = md != NULL ? strlen(md) : 0;
 		size_t erlen = er != NULL ? strlen(er) : 0;
 
@@ -1061,8 +1058,8 @@ static int local_ref_info_as_caller(wctx_t* c, const char* remote,
 		memset(&rep, 0, sizeof(rep));
 		out_ref[0] = '\0';
 		out_commit[0] = '\0';
-		// Only a child that ran to completion and framed its answer may be
-		// believed; anything else is a lookup that did not happen.
+		// Only a child that ran to completion and framed its answer may
+		// be believed; anything else is a lookup that did not happen.
 		if (fpkg_read_all(fds[0], &rep, sizeof(rep))) {
 			rc = rep.rc;
 			mdlen = rep.mdlen;
@@ -1106,8 +1103,7 @@ static int local_ref_info_as_caller(wctx_t* c, const char* remote,
 	return 0;
 }
 
-static void local_ref_info_request(wctx_t* c, uint32_t id,
-				    const fp_req_t* r) {
+static void local_ref_info_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 	const char* remote = nz(r->u.local_ref_info.remote);
 	const char* ref = nz(r->u.local_ref_info.ref);
 	const char* commit = nz(r->u.local_ref_info.commit);
@@ -1206,22 +1202,20 @@ static void client_declare_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 		ack_err(c, id, FP_E_INVALID, "HELLO first");
 		return;
 	}
-	for (size_t k = 0; k < c->nclient_files; k++)
-		free(c->client_files[k]);
+	for (size_t k = 0; k < c->nclient_files; k++) free(c->client_files[k]);
 	c->nclient_files = 0;
 	for (size_t k = 0; k < r->u.client_declare.nnames; k++) {
 		const char* name = r->u.client_declare.names[k];
 		char path[PATH_MAX];
-		if (flatpkg_client_path(c->client, name, path,
-					sizeof(path)) != 0) {
+		if (flatpkg_client_path(c->client, name, path, sizeof(path)) !=
+		    0) {
 			ack_err(c, id, FP_E_INVALID, "invalid state name");
 			return;
 		}
 		c->client_files[c->nclient_files++] = strdup(name);
 	}
 	if (!client_state_dir(c)) {
-		ack_err(c, id, FP_E_INTERNAL,
-			"cannot create the client state");
+		ack_err(c, id, FP_E_INTERNAL, "cannot create the client state");
 		return;
 	}
 	ack_ok(c, id, 0);
@@ -1273,8 +1267,7 @@ static void client_state_read(wctx_t* c, uint32_t id, const fp_req_t* r,
 			    fseek(f, 0, SEEK_SET) == 0) {
 				data = calloc((size_t)n + 1, 1);
 				if (data != NULL &&
-				    fread(data, 1, (size_t)n, f) !=
-					    (size_t)n) {
+				    fread(data, 1, (size_t)n, f) != (size_t)n) {
 					free(data);
 					data = NULL;
 				}
@@ -1296,9 +1289,8 @@ static void client_state_read(wctx_t* c, uint32_t id, const fp_req_t* r,
 static void client_state_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 	char path[PATH_MAX];
 
-	if (!c->hello ||
-	    flatpkg_client_path(c->client, r->u.client_state.name, path,
-				sizeof(path)) != 0) {
+	if (!c->hello || flatpkg_client_path(c->client, r->u.client_state.name,
+					     path, sizeof(path)) != 0) {
 		ack_err(c, id, FP_E_INVALID, "invalid state name");
 		return;
 	}
@@ -1335,24 +1327,21 @@ static void import_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 
 static void remote_add_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 	op_start(c, id, 9, "remote-add");
-	int rc = cmd_remote_add(r->u.remote_add.name,
-				nz(r->u.remote_add.url),
+	int rc = cmd_remote_add(r->u.remote_add.name, nz(r->u.remote_add.url),
 				nz(r->u.remote_add.from),
 				nz(r->u.remote_add.data));
 	if (rc == 0) emit_remote(r->u.remote_add.name);
 	op_finish(c, rc, "remote-add failed");
 }
 
-static void remote_delete_request(wctx_t* c, uint32_t id,
-				  const fp_req_t* r) {
+static void remote_delete_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 	op_start(c, id, 10, "remote-delete");
 	int rc = cmd_remote_delete(r->u.remote_delete.name);
 	if (rc == 0) emit_remote(r->u.remote_delete.name);
 	op_finish(c, rc, "remote-delete failed");
 }
 
-static void remote_modify_request(wctx_t* c, uint32_t id,
-				  const fp_req_t* r) {
+static void remote_modify_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 	op_start(c, id, 11, "remote-modify");
 	int rc = cmd_remote_modify(r->u.remote_modify.name,
 				   nz(r->u.remote_modify.changes),
@@ -1363,8 +1352,7 @@ static void remote_modify_request(wctx_t* c, uint32_t id,
 
 static void override_request(wctx_t* c, uint32_t id, const fp_req_t* r) {
 	op_start(c, id, 10, "override");
-	int rc = cmd_override_system(r->u.override.app_id,
-				     r->u.override.flags,
+	int rc = cmd_override_system(r->u.override.app_id, r->u.override.flags,
 				     r->u.override.changes);
 	op_finish(c, rc, "override failed");
 }
@@ -1568,16 +1556,16 @@ static void store_set_root_for(wctx_t* c, bool user_store) {
 	struct stat st;
 
 	if (!user_store) {
-		// The root daemon serves several stores; a request that names none
-		// acts on its own.  The user daemon's store is fixed at startup and
-		// must not be cleared here.
+		// The root daemon serves several stores; a request that names
+		// none acts on its own.  The user daemon's store is fixed at
+		// startup and must not be cleared here.
 		if (!daemon_is_user()) store_set_root(NULL);
 		return;
 	}
 	// The path is derived from the peer, never named by the request: a
-	// launch from the caller's own user installation.  lstat, not stat, so a
-	// symlink cannot redirect root, and the directory must be the caller's
-	// own and closed to group and others.
+	// launch from the caller's own user installation.  lstat, not stat, so
+	// a symlink cannot redirect root, and the directory must be the
+	// caller's own and closed to group and others.
 	struct passwd* pw = getpwuid(c->uid);
 
 	if (pw == NULL || pw->pw_dir == NULL || pw->pw_dir[0] != '/') {
@@ -1597,8 +1585,9 @@ void typed_worker(int conn, int bus_fd, uid_t peer_uid, gid_t peer_gid) {
 	(void)signal(SIGUSR1, on_cancel);
 	(void)signal(SIGHUP, on_client_gone);
 	bus_worker_init(bus_fd);
-	// Move the control socket out of the forwarded-descriptor range (FP_MAX_FDS): a
-	// dup2 onto a caller target must not overwrite the connection this worker answers on.
+	// Move the control socket out of the forwarded-descriptor range
+	// (FP_MAX_FDS): a dup2 onto a caller target must not overwrite the
+	// connection this worker answers on.
 	int high = fcntl(conn, F_DUPFD_CLOEXEC, FP_MAX_FDS);
 	if (high < 0) {
 		fpkg_errorf("cannot move the control socket: %s",
@@ -1729,7 +1718,7 @@ void typed_worker(int conn, int bus_fd, uid_t peer_uid, gid_t peer_gid) {
 		}
 		if (req.type == FP_REQ_STDIO) {
 			static const char* const names[FP_STDIO_FDS] = {
-			    FP_FD_STDIN, FP_FD_STDOUT, FP_FD_STDERR};
+				FP_FD_STDIN, FP_FD_STDOUT, FP_FD_STDERR};
 			int fds[FP_STDIO_FDS] = {-1, -1, -1};
 			int nfds = 0;
 			bool ok = fp_nvl_fd_count(nvl) == FP_STDIO_FDS;
@@ -1767,8 +1756,7 @@ void typed_worker(int conn, int bus_fd, uid_t peer_uid, gid_t peer_gid) {
 		if (req.type == FP_REQ_INSTALL_BUNDLE) {
 			int bfd = -1;
 			bool ok = fp_nvl_fd_count(nvl) == FP_BUNDLE_FDS &&
-				  nvlist_exists_descriptor(nvl,
-							   FP_FD_BUNDLE);
+				  nvlist_exists_descriptor(nvl, FP_FD_BUNDLE);
 
 			if (ok) bfd = nvlist_take_descriptor(nvl, FP_FD_BUNDLE);
 			if (!ok || bfd < 0) {
@@ -1812,18 +1800,16 @@ void typed_worker(int conn, int bus_fd, uid_t peer_uid, gid_t peer_gid) {
 			for (size_t i = 0; ok && i < ntargets; i++) {
 				char name[32];
 
-				snprintf(name, sizeof(name),
-					 FP_FD_PREFIX "%d", targets[i]);
+				snprintf(name, sizeof(name), FP_FD_PREFIX "%d",
+					 targets[i]);
 				if (!nvlist_exists_descriptor(nvl, name)) {
 					ok = false;
 					break;
 				}
-				fds[nfds++] =
-					nvlist_take_descriptor(nvl, name);
+				fds[nfds++] = nvlist_take_descriptor(nvl, name);
 			}
 			if (!ok) {
-				for (size_t i = 0; i < nfds; i++)
-					close(fds[i]);
+				for (size_t i = 0; i < nfds; i++) close(fds[i]);
 				ack_err(&c, id, FP_E_INVALID,
 					"the forwarded descriptors do not "
 					"match the list");
@@ -1835,8 +1821,8 @@ void typed_worker(int conn, int bus_fd, uid_t peer_uid, gid_t peer_gid) {
 			if (c.dead) break;
 			continue;
 		}
-		// No other request carries a descriptor; one that does is not the
-		// frame it claims to be.
+		// No other request carries a descriptor; one that does is not
+		// the frame it claims to be.
 		if (fp_nvl_fd_count(nvl) != 0) {
 			ack_err(&c, id, FP_E_INVALID,
 				"this request carries no descriptors");
@@ -1850,6 +1836,5 @@ void typed_worker(int conn, int bus_fd, uid_t peer_uid, gid_t peer_gid) {
 		fp_req_free(&req);
 		if (c.dead) break;
 	}
-	for (size_t i = 0; i < c.nclient_files; i++)
-		free(c.client_files[i]);
+	for (size_t i = 0; i < c.nclient_files; i++) free(c.client_files[i]);
 }

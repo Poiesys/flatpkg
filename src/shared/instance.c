@@ -30,7 +30,6 @@
 #define FPKG_MODULE "instance"
 #include "fpkglog.h"
 
-
 int kf_get(const char* path, const char* group, const char* key, char* out,
 	   size_t outlen) {
 	assert(group != NULL);
@@ -84,10 +83,10 @@ char** instance_load_run_environ(const char* inst_dir) {
 
 	if (inst_dir == NULL || inst_dir[0] == '\0') return NULL;
 	snprintf(path, sizeof(path), "%s-private/run-environ", inst_dir);
-	// The instance directory is the caller's own, so `-private` can be moved
-	// aside and replaced with a link: this runs as root in `enter`, and
-	// g_file_get_contents() followed such a link.  No link is ever legitimate
-	// here, and the file is our own snapshot of an environment.
+	// The instance directory is the caller's own, so `-private` can be
+	// moved aside and replaced with a link: this runs as root in `enter`,
+	// and g_file_get_contents() followed such a link.  No link is ever
+	// legitimate here, and the file is our own snapshot of an environment.
 	len = 0;
 	{
 		struct stat st;
@@ -105,8 +104,8 @@ char** instance_load_run_environ(const char* inst_dir) {
 			return NULL;
 		}
 		while (len < (gsize)st.st_size) {
-			ssize_t n = read(fd, buf + len,
-					 (size_t)st.st_size - len);
+			ssize_t n =
+				read(fd, buf + len, (size_t)st.st_size - len);
 
 			if (n < 0 && errno == EINTR) continue;
 			if (n <= 0) break;
@@ -309,8 +308,7 @@ const char* session_instances_dir(void) {
 		snprintf(buf, sizeof(buf), "%s/.flatpak", xdg);
 		return buf;
 	}
-	snprintf(want, sizeof(want), "/var/run/user/%u",
-		 (unsigned)getuid());
+	snprintf(want, sizeof(want), "/var/run/user/%u", (unsigned)getuid());
 	if (stat(want, &st) != 0) {
 		struct passwd* pw = getpwuid(getuid());
 
@@ -319,8 +317,8 @@ const char* session_instances_dir(void) {
 
 			snprintf(alt, sizeof(alt), "/var/run/xdg/%s",
 				 pw->pw_name);
-			if (stat(alt, &st) == 0) snprintf(want, sizeof(want),
-							  "%s", alt);
+			if (stat(alt, &st) == 0)
+				snprintf(want, sizeof(want), "%s", alt);
 		}
 	}
 	snprintf(buf, sizeof(buf), "%s/.flatpak", want);
@@ -350,8 +348,8 @@ char* instance_app_for_jid(int jid) {
 		// A directory the worker left behind is not a claim on a jid:
 		// the sweep's liveness test is what makes an entry current.
 		if (!instance_alive(dir, jid)) continue;
-		if (kf_get(infof, "Application", "name", name,
-			   sizeof(name)) != 0)
+		if (kf_get(infof, "Application", "name", name, sizeof(name)) !=
+		    0)
 			continue;
 		app = xstrdup(name);
 		break;

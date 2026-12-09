@@ -59,7 +59,8 @@ static void load_map(void) {
 				memcpy(path, p, plen);
 				path[plen] = '\0';
 				if (stat(path, &st) == 0) {
-					entries[n_entries].host = parse_dec(colon + 1);
+					entries[n_entries].host =
+						parse_dec(colon + 1);
 					entries[n_entries].client =
 						(unsigned long long)st.st_rdev;
 					n_entries++;

@@ -14,15 +14,14 @@ const char* fp_repo_version(void) { return OSTREE_VERSION_S; }
 
 static void set_error(char** out_error, const char* what, const GError* err) {
 	if (out_error == NULL) return;
-	if (err != NULL)
-		*out_error = xasprintf("%s: %s", what, err->message);
+	if (err != NULL) *out_error = xasprintf("%s: %s", what, err->message);
 	else
 		*out_error = xstrdup(what);
 }
 
 static bool ref_matches(const char* ref, const char* want, unsigned kinds) {
 	const char* type_end = strchr(ref, '/');
-	const char* id, *id_end, *arch, *arch_end, *branch;
+	const char *id, *id_end, *arch, *arch_end, *branch;
 	const char* w;
 	bool is_rt;
 	size_t n;
@@ -47,7 +46,8 @@ static bool ref_matches(const char* ref, const char* want, unsigned kinds) {
 	if (spelled != 0) {
 		kinds = spelled;
 		if (spelled & FPKG_REF_APP) w += 4;
-		else w += 8;
+		else
+			w += 8;
 	}
 	if (kinds == 0) kinds = FPKG_REF_APP | FPKG_REF_RUNTIME;
 	if (is_rt ? !(kinds & FPKG_REF_RUNTIME) : !(kinds & FPKG_REF_APP))
@@ -82,7 +82,8 @@ int fp_repo_verify_commit(const char* checksum, const char* remote,
 	repo_path = g_strdup_printf("%s/repo", store_root());
 	repo = ostree_repo_new(g_file_new_for_path(repo_path));
 	if (!ostree_repo_open(repo, NULL, &err)) {
-		*out_error = g_strdup(err != NULL ? err->message : "cannot open");
+		*out_error =
+			g_strdup(err != NULL ? err->message : "cannot open");
 		g_clear_error(&err);
 		goto out;
 	}
@@ -90,9 +91,8 @@ int fp_repo_verify_commit(const char* checksum, const char* remote,
 	// from.  The repo-wide keyring is not a substitute: it holds every
 	// remote's keys, so one remote's signature would vouch for another's.
 	if (remote != NULL && *remote != '\0')
-		result = ostree_repo_verify_commit_for_remote(repo, checksum,
-							      remote, NULL,
-							      &err);
+		result = ostree_repo_verify_commit_for_remote(
+			repo, checksum, remote, NULL, &err);
 	else
 		result = ostree_repo_verify_commit_ext(repo, checksum, NULL,
 						       NULL, NULL, &err);
@@ -147,13 +147,13 @@ int fp_repo_local_ref_info(const char* store, const char* remote,
 		set_error(out_error, "cannot read the remote URL", err);
 		goto out;
 	}
-	if (g_str_has_prefix(url, "file://"))
-		path = url + strlen("file://");
+	if (g_str_has_prefix(url, "file://")) path = url + strlen("file://");
 	else if (url[0] == '/')
 		path = url;
 	else {
 		if (out_error != NULL)
-			*out_error = xasprintf("remote '%s' is not local", remote);
+			*out_error =
+				xasprintf("remote '%s' is not local", remote);
 		goto out;
 	}
 	local = ostree_repo_new(g_file_new_for_path(path));
@@ -175,8 +175,8 @@ int fp_repo_local_ref_info(const char* store, const char* remote,
 		}
 	if (match == NULL) {
 		if (out_error != NULL)
-			*out_error = xasprintf("nothing matches %s in remote %s",
-					       ref, remote);
+			*out_error = xasprintf(
+				"nothing matches %s in remote %s", ref, remote);
 		goto out;
 	}
 	g_strlcpy(out_ref, match, 512);
@@ -197,7 +197,7 @@ int fp_repo_local_ref_info(const char* store, const char* remote,
 	}
 	metadata_file = g_file_get_child(root, "metadata");
 	if (!g_file_load_contents(metadata_file, NULL, &data, &len, NULL,
-				   &err)) {
+				  &err)) {
 		set_error(out_error, "cannot read the metadata", err);
 		goto out;
 	}

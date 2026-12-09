@@ -134,14 +134,13 @@ static void run(DBusMessage* m, bool want_multiple, bool want_multiple_set,
 		note("the test message does not start with the options array");
 		return;
 	}
-	fc_parse_options(&it, &title, &multiple, &dir_select, &folder,
-			 &filters, &nfilters);
+	fc_parse_options(&it, &title, &multiple, &dir_select, &folder, &filters,
+			 &nfilters);
 	if (want_multiple_set && multiple != want_multiple)
 		note("a boolean variant was not read");
 	if (!want_multiple_set && multiple != FALSE)
 		note("a nested variant was read as a boolean");
-	if (dir_select != FALSE)
-		note("a nested variant was read as a boolean");
+	if (dir_select != FALSE) note("a nested variant was read as a boolean");
 	if (want_folder != NULL &&
 	    (folder == NULL || strcmp(folder, want_folder) != 0))
 		note("current_folder was not read");
@@ -236,7 +235,8 @@ int main(void) {
 	dbus_message_unref(m2);
 	check_byte_arrays();
 	if (bad) return 1;
-	printf("ok   a variant's value is read, a container is not, and only a\n"
+	printf("ok   a variant's value is read, a container is not, and only "
+	       "a\n"
 	       "     byte array becomes a byte string\n");
 	return 0;
 }

@@ -33,7 +33,7 @@ typedef enum {
 	FP_P_ERR_NOMEM = -7,
 	FP_P_ERR_IO = -8,
 	FP_P_ERR_TIMEOUT = -10, // a partial frame sat past the deadline
-	FP_P_EOF = -9, // clean end of stream before a frame
+	FP_P_EOF = -9,		// clean end of stream before a frame
 } fp_proto_err_t;
 
 typedef enum {
@@ -59,7 +59,7 @@ typedef enum {
 	FP_REQ_ENV = 17,	   // {NAME=value, ...}: the caller's session
 	FP_REQ_STDIO = 19, // {count}: carries `count` descriptors (SCM_RIGHTS)
 	FP_REQ_INSTALL_BUNDLE =
-		20, // {flags}: carries the bundle, open, as one fd
+		20,	     // {flags}: carries the bundle, open, as one fd
 	FP_REQ_EXPORTS = 21, // {}: rebuild the exported desktop/binary farm
 	FP_REQ_APPLY = 22,   // {flags, remote, world, rows}: a solved changeset
 	FP_REQ_PREFETCH = 23, // {remote, refs}: fetch metadata for the caller
@@ -68,8 +68,9 @@ typedef enum {
 	// unreachable.
 	FP_REQ_CLIENT_STATE = 24,
 	FP_REQ_CLIENT_DECLARE = 25, // {names}: the files this client owns
-	FP_REQ_APPSTREAM = 26, // {remote, arch}: refresh appstream; empty is all
-	FP_REQ_REMOTE_MODIFY = 27, // {name, changes}: a remote's settings
+	FP_REQ_APPSTREAM =
+		26, // {remote, arch}: refresh appstream; empty is all
+	FP_REQ_REMOTE_MODIFY = 27,  // {name, changes}: a remote's settings
 	FP_REQ_LOCAL_REF_INFO = 28, // {remote, ref}: a file:// remote's commit
 	FP_REQ_REMOTE_LIST = 30,    // {}: the configured remotes
 	FP_REQ_SEARCH = 31,	    // {text}: refs matching text
@@ -192,8 +193,8 @@ typedef struct {
 			char* url;
 			char* from;
 			// A repo file the CALLER read (a path or file:// word
-			// is cleared from url/from when this is set): the worker
-			// never opens a caller-named file as root.
+			// is cleared from url/from when this is set): the
+			// worker never opens a caller-named file as root.
 			char* data;
 		} remote_add;
 		struct {
@@ -205,9 +206,10 @@ typedef struct {
 			// description, homepage, icon, gpg-verify.  The daemon
 			// validates every key.
 			char* changes;
-			// The keyring's text, read by the CALLER and carried here:
-			// the worker must never open a path the caller named.  Empty
-			// when the modification does not import a key.
+			// The keyring's text, read by the CALLER and carried
+			// here: the worker must never open a path the caller
+			// named.  Empty when the modification does not import a
+			// key.
 			char* gpg_data;
 		} remote_modify;
 		struct {
@@ -224,8 +226,8 @@ typedef struct {
 		} override;
 		struct {
 			// NAME=value.  The daemon keeps only the names on its
-			// allowlist and drops the rest; identity (FLATPKG_APP_*)
-			// is never taken from here.
+			// allowlist and drops the rest; identity
+			// (FLATPKG_APP_*) is never taken from here.
 			char** vars;
 			size_t nvars;
 		} env;
@@ -291,7 +293,8 @@ typedef struct {
 	char* message;	// FP_ACK_ERR
 } fp_ack_t;
 
-// Topics: "op/<op_id>", "instance/<id>", "store", "remote"; each event carries one.
+// Topics: "op/<op_id>", "instance/<id>", "store", "remote"; each event carries
+// one.
 typedef enum {
 	FP_EV_OP_STARTED = 1,  // {op_id, kind, label}
 	FP_EV_OP_PROGRESS = 2, // {op_id, stage, current, total}; coalesced
@@ -301,8 +304,8 @@ typedef enum {
 	FP_EV_OP_TABLE = 6,    // {op_id, ncols, nrows, headers, cells}: a table
 			       // for the requester to draw
 	FP_EV_META = 7,	       // {ref, commit, metadata}: fetched for a plan
-	FP_EV_STORE_CHANGED = 8,  // {action, ref}: an installed ref changed
-	FP_EV_REMOTE_CHANGED = 9, // {name}: a remote was added or removed
+	FP_EV_STORE_CHANGED = 8,     // {action, ref}: an installed ref changed
+	FP_EV_REMOTE_CHANGED = 9,    // {name}: a remote was added or removed
 	FP_EV_INSTANCE_STARTED = 10, // {app_id}: a launch began
 	FP_EV_INSTANCE_EXITED = 11,  // {app_id}: a launch ended
 	FP_EV_CLIENT_STATE = 12,     // {name, data}: the caller's file

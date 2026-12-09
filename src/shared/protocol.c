@@ -126,8 +126,10 @@ static int add_rows(nvlist_t* nvl, const fp_change_row_t* rows, size_t n) {
 		}
 		types[i] = rows[i].type;
 		refs[i] = rows[i].ref;
-		olds[i] = rows[i].old_version != NULL ? rows[i].old_version : "";
-		news[i] = rows[i].new_version != NULL ? rows[i].new_version : "";
+		olds[i] =
+			rows[i].old_version != NULL ? rows[i].old_version : "";
+		news[i] =
+			rows[i].new_version != NULL ? rows[i].new_version : "";
 	}
 	nvlist_add_number_array(nvl, "row_types", types, n);
 	nvlist_add_string_array(nvl, "row_refs", refs, n);
@@ -190,8 +192,7 @@ int fp_req_encode(nvlist_t** out, uint32_t id, const fp_req_t* r) {
 	switch (r->type) {
 	case FP_REQ_HELLO:
 		e = add_num(nvl, "version", r->u.hello.version);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "client", r->u.hello.client);
+		if (e == FP_P_OK) e = add_str(nvl, "client", r->u.hello.client);
 		break;
 	case FP_REQ_SUBSCRIBE:
 	case FP_REQ_UNSUBSCRIBE:
@@ -214,8 +215,7 @@ int fp_req_encode(nvlist_t** out, uint32_t id, const fp_req_t* r) {
 		if (e == FP_P_OK)
 			e = add_strlist(nvl, "args", r->u.run.args,
 					r->u.run.nargs);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "command", r->u.run.command);
+		if (e == FP_P_OK) e = add_str(nvl, "command", r->u.run.command);
 		if (e == FP_P_OK) e = add_str(nvl, "branch", r->u.run.branch);
 		if (e == FP_P_OK) e = add_str(nvl, "arch", r->u.run.arch);
 		if (e == FP_P_OK) e = add_num(nvl, "flags", r->u.run.flags);
@@ -237,8 +237,7 @@ int fp_req_encode(nvlist_t** out, uint32_t id, const fp_req_t* r) {
 		if (e == FP_P_OK)
 			e = add_strlist(nvl, "envs", r->u.run.envs,
 					r->u.run.nenvs);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "forward", r->u.run.forward);
+		if (e == FP_P_OK) e = add_str(nvl, "forward", r->u.run.forward);
 		break;
 	case FP_REQ_ENV:
 		e = add_strlist(nvl, "vars", r->u.env.vars, r->u.env.nvars);
@@ -257,8 +256,7 @@ int fp_req_encode(nvlist_t** out, uint32_t id, const fp_req_t* r) {
 			break;
 		}
 		e = add_num(nvl, "flags", r->u.apply.flags);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "remote", r->u.apply.remote);
+		if (e == FP_P_OK) e = add_str(nvl, "remote", r->u.apply.remote);
 		if (e == FP_P_OK)
 			e = add_rows(nvl, r->u.apply.rows, r->u.apply.nrows);
 		break;
@@ -327,8 +325,7 @@ int fp_req_encode(nvlist_t** out, uint32_t id, const fp_req_t* r) {
 		break;
 	case FP_REQ_REMOTE_ADD:
 		e = add_str(nvl, "name", r->u.remote_add.name);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "url", r->u.remote_add.url);
+		if (e == FP_P_OK) e = add_str(nvl, "url", r->u.remote_add.url);
 		if (e == FP_P_OK)
 			e = add_str(nvl, "from", r->u.remote_add.from);
 		if (e == FP_P_OK)
@@ -347,12 +344,12 @@ int fp_req_encode(nvlist_t** out, uint32_t id, const fp_req_t* r) {
 		break;
 	case FP_REQ_APPSTREAM:
 		e = add_str(nvl, "remote", r->u.appstream.remote);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "arch", r->u.appstream.arch);
+		if (e == FP_P_OK) e = add_str(nvl, "arch", r->u.appstream.arch);
 		break;
 	case FP_REQ_OVERRIDE:
 		e = add_str(nvl, "app_id", r->u.override.app_id);
-		if (e == FP_P_OK) e = add_num(nvl, "flags", r->u.override.flags);
+		if (e == FP_P_OK)
+			e = add_num(nvl, "flags", r->u.override.flags);
 		if (e == FP_P_OK)
 			e = add_str(nvl, "changes", r->u.override.changes);
 		break;
@@ -384,8 +381,7 @@ int fp_ack_encode(nvlist_t** out, uint32_t id, const fp_ack_t* a) {
 		break;
 	case FP_ACK_ERR:
 		e = add_num(nvl, "code", a->code);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "message", a->message);
+		if (e == FP_P_OK) e = add_str(nvl, "message", a->message);
 		break;
 	default:
 		e = FP_P_ERR_MALFORMED;
@@ -431,13 +427,11 @@ int fp_event_encode(nvlist_t** out, uint32_t seq, const fp_event_t* ev) {
 			e = add_num(nvl, "total", ev->u.progress.total);
 		break;
 	case FP_EV_OP_STATE:
-		if (e == FP_P_OK)
-			e = add_str(nvl, "state", ev->u.state.state);
+		if (e == FP_P_OK) e = add_str(nvl, "state", ev->u.state.state);
 		break;
 	case FP_EV_OP_LOG:
 		if (e == FP_P_OK) e = add_num(nvl, "level", ev->u.log.level);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "scope", ev->u.log.scope);
+		if (e == FP_P_OK) e = add_str(nvl, "scope", ev->u.log.scope);
 		if (e == FP_P_OK) e = add_str(nvl, "text", ev->u.log.text);
 		break;
 	case FP_EV_OP_FINISHED:
@@ -472,8 +466,7 @@ int fp_event_encode(nvlist_t** out, uint32_t seq, const fp_event_t* ev) {
 			break;
 		}
 		if (e == FP_P_OK) e = add_str(nvl, "ref", ev->u.meta.ref);
-		if (e == FP_P_OK)
-			e = add_str(nvl, "commit", ev->u.meta.commit);
+		if (e == FP_P_OK) e = add_str(nvl, "commit", ev->u.meta.commit);
 		if (e == FP_P_OK)
 			e = add_str(nvl, "metadata", ev->u.meta.metadata);
 		break;
@@ -799,8 +792,7 @@ static char** dup_strlist(const nvlist_t* nvl, const char* name, size_t* n_out,
 	return out;
 }
 
-static fp_change_row_t* dup_rows(const nvlist_t* nvl, size_t* n_out,
-				 int* err) {
+static fp_change_row_t* dup_rows(const nvlist_t* nvl, size_t* n_out, int* err) {
 	const uint64_t* types;
 	const char* const* refs;
 	const char* const* olds;
@@ -813,8 +805,9 @@ static fp_change_row_t* dup_rows(const nvlist_t* nvl, size_t* n_out,
 	// Parallel arrays, not a nested nvlist array: libnv's unpack of a
 	// nested array that is cut short leaks what it had built, and this
 	// decoder runs on hostile input in root's worker.
-	if (!nvlist_exists(nvl, "row_types") && !nvlist_exists(nvl, "row_refs") &&
-	    !nvlist_exists(nvl, "row_old") && !nvlist_exists(nvl, "row_new"))
+	if (!nvlist_exists(nvl, "row_types") &&
+	    !nvlist_exists(nvl, "row_refs") && !nvlist_exists(nvl, "row_old") &&
+	    !nvlist_exists(nvl, "row_new"))
 		return NULL;
 	if (!nvlist_exists_number_array(nvl, "row_types") ||
 	    !nvlist_exists_string_array(nvl, "row_refs") ||
@@ -897,8 +890,7 @@ static bool frame_fields(const nvlist_t* nvl, uint8_t kind, uint32_t* type_out,
 }
 
 int fp_req_decode(const nvlist_t* nvl, uint32_t* id_out, fp_req_t* out) {
-	if (nvl == NULL || nvlist_error(nvl) != 0)
-		return FP_P_ERR_MALFORMED;
+	if (nvl == NULL || nvlist_error(nvl) != 0) return FP_P_ERR_MALFORMED;
 	uint32_t type = 0, id = 0;
 	int err = FP_P_OK;
 
@@ -942,18 +934,18 @@ int fp_req_decode(const nvlist_t* nvl, uint32_t* id_out, fp_req_t* out) {
 		out->u.run.branch = dup_str(nvl, "branch", &err);
 		out->u.run.arch = dup_str(nvl, "arch", &err);
 		out->u.run.flags = need_u32(nvl, "flags", &err);
-		out->u.run.sockets = dup_strlist(nvl, "sockets",
-						 &out->u.run.nsockets, &err);
-		out->u.run.devices = dup_strlist(nvl, "devices",
-						 &out->u.run.ndevices, &err);
-		out->u.run.shares = dup_strlist(nvl, "shares",
-						&out->u.run.nshares, &err);
-		out->u.run.fs_add = dup_strlist(nvl, "fs_add",
-						&out->u.run.nfs_add, &err);
-		out->u.run.fs_remove = dup_strlist(nvl, "fs_remove",
-						   &out->u.run.nfs_remove, &err);
-		out->u.run.envs = dup_strlist(nvl, "envs", &out->u.run.nenvs,
-					      &err);
+		out->u.run.sockets =
+			dup_strlist(nvl, "sockets", &out->u.run.nsockets, &err);
+		out->u.run.devices =
+			dup_strlist(nvl, "devices", &out->u.run.ndevices, &err);
+		out->u.run.shares =
+			dup_strlist(nvl, "shares", &out->u.run.nshares, &err);
+		out->u.run.fs_add =
+			dup_strlist(nvl, "fs_add", &out->u.run.nfs_add, &err);
+		out->u.run.fs_remove = dup_strlist(
+			nvl, "fs_remove", &out->u.run.nfs_remove, &err);
+		out->u.run.envs =
+			dup_strlist(nvl, "envs", &out->u.run.nenvs, &err);
 		out->u.run.forward = dup_str(nvl, "forward", &err);
 		break;
 	case FP_REQ_ENV:
@@ -980,12 +972,10 @@ int fp_req_decode(const nvlist_t* nvl, uint32_t* id_out, fp_req_t* out) {
 			err = FP_P_ERR_TOO_BIG;
 		break;
 	case FP_REQ_CLIENT_DECLARE:
-		out->u.client_declare.names =
-			dup_strlist(nvl, "names",
-				    &out->u.client_declare.nnames, &err);
-		if (err == FP_P_OK &&
-		    (out->u.client_declare.nnames == 0 ||
-		     out->u.client_declare.nnames > 16))
+		out->u.client_declare.names = dup_strlist(
+			nvl, "names", &out->u.client_declare.nnames, &err);
+		if (err == FP_P_OK && (out->u.client_declare.nnames == 0 ||
+				       out->u.client_declare.nnames > 16))
 			err = FP_P_ERR_MALFORMED;
 		break;
 	case FP_REQ_CLIENT_STATE:
@@ -997,9 +987,8 @@ int fp_req_decode(const nvlist_t* nvl, uint32_t* id_out, fp_req_t* out) {
 		out->u.prefetch.remote = dup_str(nvl, "remote", &err);
 		out->u.prefetch.refs =
 			dup_strlist(nvl, "refs", &out->u.prefetch.nrefs, &err);
-		if (err == FP_P_OK &&
-		    (out->u.prefetch.nrefs == 0 ||
-		     out->u.prefetch.nrefs > FP_APPLY_MAX))
+		if (err == FP_P_OK && (out->u.prefetch.nrefs == 0 ||
+				       out->u.prefetch.nrefs > FP_APPLY_MAX))
 			err = FP_P_ERR_MALFORMED;
 		break;
 	case FP_REQ_LOCAL_REF_INFO:
@@ -1007,10 +996,9 @@ int fp_req_decode(const nvlist_t* nvl, uint32_t* id_out, fp_req_t* out) {
 		out->u.local_ref_info.ref = dup_str(nvl, "ref", &err);
 		out->u.local_ref_info.commit = dup_str(nvl, "commit", &err);
 		out->u.local_ref_info.flags = need_u32(nvl, "flags", &err);
-		if (err == FP_P_OK &&
-		    (out->u.local_ref_info.remote == NULL ||
-		     out->u.local_ref_info.ref == NULL ||
-		     out->u.local_ref_info.commit == NULL))
+		if (err == FP_P_OK && (out->u.local_ref_info.remote == NULL ||
+				       out->u.local_ref_info.ref == NULL ||
+				       out->u.local_ref_info.commit == NULL))
 			err = FP_P_ERR_MALFORMED;
 		break;
 	case FP_REQ_REMOTE_LIST:
@@ -1027,9 +1015,8 @@ int fp_req_decode(const nvlist_t* nvl, uint32_t* id_out, fp_req_t* out) {
 		break;
 	case FP_REQ_ENTER:
 		out->u.enter.instance = dup_str(nvl, "instance", &err);
-		out->u.enter.command =
-			dup_strlist(nvl, "command", &out->u.enter.ncommand,
-				    &err);
+		out->u.enter.command = dup_strlist(
+			nvl, "command", &out->u.enter.ncommand, &err);
 		break;
 	case FP_REQ_KILL:
 		out->u.kill.instance = dup_str(nvl, "instance", &err);
@@ -1072,8 +1059,7 @@ int fp_req_decode(const nvlist_t* nvl, uint32_t* id_out, fp_req_t* out) {
 }
 
 int fp_ack_decode(const nvlist_t* nvl, uint32_t* id_out, fp_ack_t* out) {
-	if (nvl == NULL || nvlist_error(nvl) != 0)
-		return FP_P_ERR_MALFORMED;
+	if (nvl == NULL || nvlist_error(nvl) != 0) return FP_P_ERR_MALFORMED;
 	uint32_t type = 0, id = 0;
 	int err = FP_P_OK;
 
@@ -1102,8 +1088,7 @@ int fp_ack_decode(const nvlist_t* nvl, uint32_t* id_out, fp_ack_t* out) {
 }
 
 int fp_event_decode(const nvlist_t* nvl, uint32_t* id_out, fp_event_t* out) {
-	if (nvl == NULL || nvlist_error(nvl) != 0)
-		return FP_P_ERR_MALFORMED;
+	if (nvl == NULL || nvlist_error(nvl) != 0) return FP_P_ERR_MALFORMED;
 	uint32_t type = 0, id = 0;
 	int err = FP_P_OK;
 	char** table_headers = NULL;
@@ -1126,8 +1111,7 @@ int fp_event_decode(const nvlist_t* nvl, uint32_t* id_out, fp_event_t* out) {
 		break;
 	case FP_EV_OP_PROGRESS:
 		out->u.progress.stage = dup_str(nvl, "stage", &err);
-		out->u.progress.current =
-			need_num(nvl, "current", &err);
+		out->u.progress.current = need_num(nvl, "current", &err);
 		out->u.progress.total = need_num(nvl, "total", &err);
 		break;
 	case FP_EV_OP_STATE:
@@ -1253,13 +1237,11 @@ static int nv_header_check(const struct fp_nv_header* h, size_t* bodyp) {
 
 	if (h->magic != FP_NV_MAGIC || h->version != FP_NV_VERSION)
 		return FP_P_ERR_MAGIC;
-	if ((h->flags & ~FP_NV_FLAG_BIG_ENDIAN) != 0)
-		return FP_P_ERR_MALFORMED;
+	if ((h->flags & ~FP_NV_FLAG_BIG_ENDIAN) != 0) return FP_P_ERR_MALFORMED;
 	be = (h->flags & FP_NV_FLAG_BIG_ENDIAN) != 0;
 	size = nv_hdr64((const uint8_t*)&h->size, be);
 	descs = nv_hdr64((const uint8_t*)&h->descriptors, be);
-	if (size > FP_PROTO_MAX_PAYLOAD - sizeof(*h))
-		return FP_P_ERR_TOO_BIG;
+	if (size > FP_PROTO_MAX_PAYLOAD - sizeof(*h)) return FP_P_ERR_TOO_BIG;
 	if (descs > FP_MAX_FDS) return FP_P_ERR_TOO_BIG;
 	*bodyp = (size_t)size;
 	return FP_P_OK;
@@ -1356,15 +1338,13 @@ size_t fp_nvl_fd_count(const nvlist_t* nvl) {
 }
 
 int fp_frame_send(int fd, const nvlist_t* nvl) {
-	if (nvl == NULL || nvlist_error(nvl) != 0)
-		return FP_P_ERR_MALFORMED;
-	if (nvlist_size(nvl) > FP_PROTO_MAX_PAYLOAD)
-		return FP_P_ERR_TOO_BIG;
+	if (nvl == NULL || nvlist_error(nvl) != 0) return FP_P_ERR_MALFORMED;
+	if (nvlist_size(nvl) > FP_PROTO_MAX_PAYLOAD) return FP_P_ERR_TOO_BIG;
 	if (fp_nvl_fd_count(nvl) > FP_MAX_FDS) return FP_P_ERR_TOO_BIG;
 	{
-		// nvlist_send(2) uses send(2)/sendmsg(2) without MSG_NOSIGNAL: a
-		// peer that vanished mid-frame would otherwise kill the caller
-		// with SIGPIPE.
+		// nvlist_send(2) uses send(2)/sendmsg(2) without MSG_NOSIGNAL:
+		// a peer that vanished mid-frame would otherwise kill the
+		// caller with SIGPIPE.
 		int one = 1;
 
 		(void)setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one,

@@ -34,7 +34,6 @@
 
 static fp_logger_t log = {.scope = "instance", .desc = ""};
 
-
 static void kf_append(char* buf, size_t cap, size_t* pos, const char* fmt,
 		      ...) {
 	assert(buf != NULL);
@@ -168,13 +167,14 @@ static void extract_arch_branch(const char* app_files_dir, char* arch,
 	snprintf(arch, archlen, "%s", p + 1);
 }
 
-static int write_run_environ(const char* path, const char* snapshot,
-			     size_t len, uid_t uid, gid_t gid) {
+static int write_run_environ(const char* path, const char* snapshot, size_t len,
+			     uid_t uid, gid_t gid) {
 	assert(path != NULL);
 	assert(snapshot != NULL || len == 0);
 	(void)unlink(path);
-	int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
-		      0400);
+	int fd =
+		open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+		     0400);
 	if (fd < 0) return -1;
 	ssize_t w = write(fd, snapshot, len);
 	// The owner is set through the descriptor this process opened: a chown
@@ -285,8 +285,8 @@ void instance_write_bwrapinfo(const char* inst_dir, const char* container_path,
 	// The instance directory is the caller's by now: open it as a
 	// directory and write inside that descriptor, so a name swapped for a
 	// symlink between registration and exec is not followed by root.
-	int dfd = open(inst_dir,
-		       O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	int dfd =
+		open(inst_dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (dfd < 0) {
 		fpkg_warnf("cannot open %s: %s", inst_dir, strerror(errno));
 		return;
@@ -314,9 +314,9 @@ int instance_register(sandbox_t* sb, const fp_metadata_t* meta,
 		return 0;
 	}
 
-	// The id names a directory under the caller's runtime dir; arc4random is
-	// the kernel's, so there is no seed to weaken and no failure to fall back
-	// from.
+	// The id names a directory under the caller's runtime dir; arc4random
+	// is the kernel's, so there is no seed to weaken and no failure to fall
+	// back from.
 	uint32_t rnd = arc4random();
 	char id[16];
 	snprintf(id, sizeof(id), "%u", rnd);
@@ -378,8 +378,7 @@ int instance_register(sandbox_t* sb, const fp_metadata_t* meta,
 	char ref_content[512];
 	snprintf(ref_content, sizeof(ref_content), "%s\n", meta->app_id);
 	ssize_t wr = write(lock_fd, ref_content, strlen(ref_content));
-	if (wr < 0)
-		fpkg_warnf("write %s: %s", ref_path, strerror(errno));
+	if (wr < 0) fpkg_warnf("write %s: %s", ref_path, strerror(errno));
 
 	char runtime_id[256] = "";
 	{
@@ -517,11 +516,11 @@ int instance_register(sandbox_t* sb, const fp_metadata_t* meta,
 			snprintf(p, sizeof(p), "%s/.ref", mir);
 			if (write_file(p, ref_content, 0644) != 0)
 				fpkg_warnf("write %s: %s", p, strerror(errno));
-			// Kept for the pid file: that write is the one root write
-			// left after the tree becomes the app's.
+			// Kept for the pid file: that write is the one root
+			// write left after the tree becomes the app's.
 			sb->instance_mirror_fd =
 				open(mir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
-						 O_CLOEXEC);
+						  O_CLOEXEC);
 		} else {
 			fpkg_warnf("mkdir %s: %s", mir, strerror(errno));
 		}
@@ -789,7 +788,8 @@ static int require_flatpkg_jail(int jid) {
 }
 
 // The uid sandbox_create_jail() recorded in the jail's `meta` parameter, or -1
-// (no parameter, or not our jail). The kernel holds it, so a dir cannot fake it.
+// (no parameter, or not our jail). The kernel holds it, so a dir cannot fake
+// it.
 static long jail_owner_uid(int jid) {
 	assert(jid > 0);
 	struct jailparam p[2];
@@ -838,8 +838,9 @@ static gid_t caller_gid(void) {
 	return caller->gid;
 }
 
-// enter and kill act as root, so only for the user the jail was made for (or root).
-// A jail with no recorded owner cannot be shown to be theirs, so only root acts.
+// enter and kill act as root, so only for the user the jail was made for (or
+// root). A jail with no recorded owner cannot be shown to be theirs, so only
+// root acts.
 static int require_jail_owner(int jid) {
 	assert(jid > 0);
 	uid_t me = caller_uid();
@@ -909,7 +910,8 @@ int cmd_enter(const char* arg, char* const extra_argv[]) {
 	}
 	if (info_path[0]) {
 		char buf[64];
-		if (kf_get(info_path, "Instance", "uid", buf, sizeof(buf)) == 0 &&
+		if (kf_get(info_path, "Instance", "uid", buf, sizeof(buf)) ==
+			    0 &&
 		    (uid_t)strtoul(buf, NULL, 10) != uid) {
 			fpkg_errorf("instance %s was started by another user",
 				    arg);
@@ -917,8 +919,9 @@ int cmd_enter(const char* arg, char* const extra_argv[]) {
 		}
 	}
 
-	// As in sandbox_exec(): the command must not start while this process still holds
-	// a pty slave, or FreeBSD drops queued output. The child waits; the parent drops it.
+	// As in sandbox_exec(): the command must not start while this process
+	// still holds a pty slave, or FreeBSD drops queued output. The child
+	// waits; the parent drops it.
 	int gate[2];
 	if (pipe(gate) != 0) {
 		fpkg_errorf("pipe: %s", strerror(errno));
@@ -936,8 +939,9 @@ int cmd_enter(const char* arg, char* const extra_argv[]) {
 	}
 	if (pid == 0) {
 		close(gate[1]);
-		// FLATPKG_APP_TTY (caller on a terminal): the command gets the pty slave as stdio
-		// and controlling terminal, never the caller's own, before closefrom().
+		// FLATPKG_APP_TTY (caller on a terminal): the command gets the
+		// pty slave as stdio and controlling terminal, never the
+		// caller's own, before closefrom().
 		int ttyfd = -1;
 		unsigned ttymask = 0;
 		if (sandbox_app_tty(&ttyfd, &ttymask) && ttyfd >= 0) {
@@ -991,9 +995,10 @@ int cmd_enter(const char* arg, char* const extra_argv[]) {
 			for (char** e = recorded; *e != NULL; e++) {
 				char* eq = strchr(*e, '=');
 
-				// setenv() takes the name and the value separately; the
-				// whole KEY=VALUE string used to be the name, so every
-				// call failed with EINVAL.
+				// setenv() takes the name and the value
+				// separately; the whole KEY=VALUE string used
+				// to be the name, so every call failed with
+				// EINVAL.
 				if (eq == NULL) continue;
 				*eq = '\0';
 				(void)setenv(*e, eq + 1, 1);
@@ -1052,8 +1057,9 @@ int cmd_enter(const char* arg, char* const extra_argv[]) {
 	int status = 0;
 	const char* master_s = cli_getenv("FLATPKG_APP_MASTER");
 	if (master_s != NULL && *master_s != '\0') {
-		// Carry the caller's keys and window to the pty and its output back until the
-		// command ends; the caller going away ends it too.
+		// Carry the caller's keys and window to the pty and its output
+		// back until the command ends; the caller going away ends it
+		// too.
 		const int in_fd = (ttymask & 1u) ? 0 : -1;
 		const int out_fd =
 			(ttymask & 2u) ? 1 : ((ttymask & 4u) ? 2 : -1);

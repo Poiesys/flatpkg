@@ -20,7 +20,7 @@ typedef struct {
 	bool ostree_verbose;
 	bool profile;
 	bool simulate;
-	int color; // -1 unset, 0 off, 1 on
+	int color;	 // -1 unset, 0 off, 1 on
 	bool gl_drivers; // --gl-drivers: print the drivers and exit
 	const char* logfmt;
 	const char* installation;

@@ -61,8 +61,7 @@ void fp_write_stderr(const char* s, size_t n) {
 
 // A wrapped message costs a newline, an indent, a trailing clear and its
 // chunk on every row, so the buffer is sized for one row per message byte.
-#define FP_LINEBUF                                                             \
-	((FP_MAX_MSG + 1) * (FP_LEFT_W + FP_COL_GAP + 8) + 256)
+#define FP_LINEBUF ((FP_MAX_MSG + 1) * (FP_LEFT_W + FP_COL_GAP + 8) + 256)
 
 typedef struct {
 	int fd;
@@ -375,8 +374,8 @@ static size_t write_left(fp_obuf_t* o, const char* scope_name, const char* desc,
 	if (g_prefix[0] == '\0') {
 		(void)snprintf(raw, sizeof(raw), "%s", base);
 	} else {
-		// The prefix is the app id, so it goes in SCOPE and the module in the
-		// description: a launch reads "gimp: export".
+		// The prefix is the app id, so it goes in SCOPE and the module
+		// in the description: a launch reads "gimp: export".
 		n = snprintf(raw, sizeof(raw), "%s: %s", g_prefix, base);
 		if (n < 0 || (size_t)n > (size_t)FP_LEFT_W + 2 + 64)
 			(void)snprintf(raw, sizeof(raw), "%s", base);
@@ -433,8 +432,10 @@ static size_t esc_len(const char* p) {
 	q = p + 1;
 	if (*q != '[') return 1;
 	q++;
-	while (*q && (unsigned char)*q >= 0x30 && (unsigned char)*q <= 0x3F) q++;
-	while (*q && (unsigned char)*q >= 0x20 && (unsigned char)*q <= 0x2F) q++;
+	while (*q && (unsigned char)*q >= 0x30 && (unsigned char)*q <= 0x3F)
+		q++;
+	while (*q && (unsigned char)*q >= 0x20 && (unsigned char)*q <= 0x2F)
+		q++;
 	if (*q && (unsigned char)*q >= 0x40 && (unsigned char)*q <= 0x7E) q++;
 	return (size_t)(q - p);
 }
@@ -499,8 +500,8 @@ static size_t write_msg_wrapped(fp_obuf_t* o, const char* msg, size_t avail,
 		} else {
 			n = wrap_chunk(p, avail, &w, &next);
 			if (n == 0) {
-				// A chunk always makes progress; never loop on one
-				// that does not.
+				// A chunk always makes progress; never loop on
+				// one that does not.
 				n = utf8_len(p);
 				w = 1;
 				next = p + n;
@@ -514,8 +515,9 @@ static size_t write_msg_wrapped(fp_obuf_t* o, const char* msg, size_t avail,
 			break;
 		}
 		ob_pad(o, avail > col ? avail - col : 0);
-		// The row may still hold a bar or an older line, and only the last
-		// row gets a badge: clear what this one will not overwrite.
+		// The row may still hold a bar or an older line, and only the
+		// last row gets a badge: clear what this one will not
+		// overwrite.
 		ob_cstr(o, FP_EL_TO_END);
 		if (*p == '\n') p++;
 		ob_cstr(o, "\n");
@@ -541,8 +543,8 @@ static size_t render_line_body(fp_obuf_t* o, const char* scope,
 		ob_printf(o, FP_SGR_BOLD_FG256, fp_level_style(level)->msg);
 
 	// A redirected log is read a record at a time: wrap for a terminal, and
-	// keep one line otherwise, with the badge after the text instead of at a
-	// column the reader cannot see.
+	// keep one line otherwise, with the badge after the text instead of at
+	// a column the reader cannot see.
 	if (!tty) {
 		ob_cstr(o, msg);
 		ob_pad(o, FP_COL_GAP);
@@ -550,11 +552,13 @@ static size_t render_line_body(fp_obuf_t* o, const char* scope,
 		return 1;
 	}
 	rows = write_msg_wrapped(o, msg, avail, left_w + FP_COL_GAP);
-	// The badge is the last thing on the last row, at the right margin every
-	// row was padded towards; clear what the padding left behind first.
+	// The badge is the last thing on the last row, at the right margin
+	// every row was padded towards; clear what the padding left behind
+	// first.
 	ob_cstr(o, FP_EL_TO_END);
 	ob_printf(o, FP_CR_CHA,
-		  cols > (size_t)FP_BADGE_W ? cols - (size_t)FP_BADGE_W + 1 : 1);
+		  cols > (size_t)FP_BADGE_W ? cols - (size_t)FP_BADGE_W + 1
+					    : 1);
 	write_badge(o, level, colors_on);
 	return rows;
 }
@@ -590,9 +594,7 @@ static size_t print_line_locked(const char* scope, const char* desc, int level,
 	return rows;
 }
 
-__attribute__((weak)) void fp_anchor_after_log_line(size_t rows) {
-	(void)rows;
-}
+__attribute__((weak)) void fp_anchor_after_log_line(size_t rows) { (void)rows; }
 
 static bool needs_quoting(const char* s) {
 	return strpbrk(s, " \t\n\r=\"") != NULL;
@@ -699,8 +701,9 @@ static void format_msg(char* buf, size_t buflen, const char* fmt, va_list ap) {
 
 void fp_anchor_after_log_line(size_t rows);
 
-// While a sink is installed (a worker serving a typed request), lines are records
-// for that request instead of terminal output; evui.c serves the daemon.
+// While a sink is installed (a worker serving a typed request), lines are
+// records for that request instead of terminal output; evui.c serves the
+// daemon.
 static evui_sink_t g_rec;
 static bool g_have_rec;
 
@@ -775,7 +778,8 @@ static void emit_begin(const char* scope, const char* desc, const char* msg) {
 	if (record_line(scope, FP_LEVEL_INFO, msg)) return;
 	fp_out_lock();
 	g_last_begin_ns = fpkg_mono_ns();
-	rows = print_line_locked(scope, desc, FP_LVL_PROGRESS, msg, FP_LINE_FULL);
+	rows = print_line_locked(scope, desc, FP_LVL_PROGRESS, msg,
+				 FP_LINE_FULL);
 	fp_anchor_after_log_line(rows);
 	fp_out_unlock();
 }

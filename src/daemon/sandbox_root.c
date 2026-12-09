@@ -72,7 +72,8 @@ bool sandbox_wayland_usable(const sandbox_plan_t* plan) {
 		char path[PATH_MAX];
 		struct stat st;
 
-		snprintf(path, sizeof(path), "%s/%s", plan->xdg_runtime_dir, nm);
+		snprintf(path, sizeof(path), "%s/%s", plan->xdg_runtime_dir,
+			 nm);
 		ok = stat(path, &st) == 0 && S_ISSOCK(st.st_mode);
 	}
 	free(nm);
@@ -352,9 +353,9 @@ static int pulse_socket_path(const sandbox_plan_t* plan, char* out, size_t n,
 // in a shared directory would show the jail everything else in it too.
 static bool socket_dir_too_broad(const char* dir) {
 	assert(dir != NULL);
-	static const char* const broad[] = {"/",	  "/tmp",  "/var/tmp",
+	static const char* const broad[] = {"/",	"/tmp", "/var/tmp",
 					    "/var/run", "/run", "/var",
-					    "/dev",	  NULL};
+					    "/dev",	NULL};
 
 	for (size_t i = 0; broad[i] != NULL; i++)
 		if (strcmp(dir, broad[i]) == 0) return true;
@@ -491,8 +492,7 @@ static int gpg_agent_socket(const sandbox_plan_t* plan, char* out, size_t n) {
 	struct stat st;
 
 	for (size_t i = 0; gpgconfs[i]; i++) {
-		char* const argv[] = {(char*)gpgconfs[i],
-				      (char*)"--list-dir",
+		char* const argv[] = {(char*)gpgconfs[i], (char*)"--list-dir",
 				      (char*)"agent-socket", NULL};
 		int pfd[2];
 
@@ -522,7 +522,7 @@ static int gpg_agent_socket(const sandbox_plan_t* plan, char* out, size_t n) {
 }
 
 void sb_track(sandbox_t* sb, const char* fstype, const char* from,
-		     const char* to) {
+	      const char* to) {
 	assert(sb != NULL);
 	assert(fstype != NULL);
 	assert(to != NULL);
@@ -602,8 +602,8 @@ static void nmount_opt(struct iovec* iov, int* n, char* opt) {
 	}
 }
 
-int do_nmount(const char* fstype, const char* from, const char* to,
-		     char* opts, bool ro) {
+int do_nmount(const char* fstype, const char* from, const char* to, char* opts,
+	      bool ro) {
 	assert(fstype != NULL);
 	assert(to != NULL);
 	struct iovec iov[24];
@@ -640,7 +640,8 @@ int do_nmount(const char* fstype, const char* from, const char* to,
 			// Dropping an option silently turns size= or ruleset=
 			// into a different mount; refuse instead.
 			if (n + 2 >= (int)(sizeof(iov) / sizeof(iov[0]))) {
-				fpkg_errorf("too many mount options for %s", to);
+				fpkg_errorf("too many mount options for %s",
+					    to);
 				return -1;
 			}
 			nmount_opt(iov, &n, o);
@@ -650,7 +651,7 @@ int do_nmount(const char* fstype, const char* from, const char* to,
 }
 
 int mount_tool(sandbox_t* sb, const char* tool, char* const args[],
-		      const char* fstype, const char* from, const char* to) {
+	       const char* fstype, const char* from, const char* to) {
 	assert(sb != NULL);
 	assert(tool != NULL);
 	assert(args != NULL);
@@ -807,7 +808,7 @@ int m_special(sandbox_t* sb, const char* fstype, const char* to) {
 }
 
 int m_special_opts(sandbox_t* sb, const char* fstype, const char* to,
-			  const char* opts) {
+		   const char* opts) {
 	assert(sb != NULL);
 	assert(fstype != NULL);
 	assert(to != NULL);
@@ -1418,8 +1419,8 @@ static int dconf_dump_as_app(const sandbox_plan_t* plan, int out_fd) {
 			if (dup2(out_fd, 1) < 0) _exit(127);
 			if (out_fd != 1) close(out_fd);
 		}
-		char* const argv[] = {(char*)"dconf", (char*)"dump",
-				      (char*)"/", NULL};
+		char* const argv[] = {(char*)"dconf", (char*)"dump", (char*)"/",
+				      NULL};
 		execv("/usr/local/bin/dconf", argv);
 		execv("/usr/bin/dconf", argv);
 		_exit(127);
@@ -1474,11 +1475,10 @@ static void stage_dconf_migration(sandbox_t* sb, const sandbox_plan_t* plan) {
 			fpkg_warnf("copy %s: %s", kf_path, strerror(errno));
 	}
 
-	// No copy of ~/.cache/fontconfig here: stage_font_cache() binds the same
-	// directory into the jail read-only, and a root `cp -R` of a path the
-	// caller controls followed whatever that path named.
+	// No copy of ~/.cache/fontconfig here: stage_font_cache() binds the
+	// same directory into the jail read-only, and a root `cp -R` of a path
+	// the caller controls followed whatever that path named.
 }
-
 
 static int build_etc(sandbox_t* sb, const sandbox_plan_t* plan) {
 	assert(sb != NULL);
@@ -1541,8 +1541,8 @@ static int build_etc(sandbox_t* sb, const sandbox_plan_t* plan) {
 		return -1;
 
 	// The shims also load from this file, so the debugging escape hatch has
-	// to leave it out: an app that clears LD_PRELOAD (GeForce NOW's launcher
-	// does) would still get them otherwise.
+	// to leave it out: an app that clears LD_PRELOAD (GeForce NOW's
+	// launcher does) would still get them otherwise.
 	if (cli_getenv("FLATPKG_NO_SHIMS") == NULL) {
 		snprintf(path, sizeof(path), "%s/ld.so.preload", etc);
 		write_file(path,
@@ -1622,10 +1622,10 @@ static void write_font_dirs_xml(sandbox_t* sb, const sandbox_plan_t* plan) {
 		char xml[4096];
 		size_t off = 0;
 		bool ok = fpkg_buf_append(xml, sizeof(xml), &off,
-				"<?xml version=\"1.0\"?>\n"
-				"<!DOCTYPE fontconfig SYSTEM "
-				"\"urn:fontconfig:fonts.dtd\">\n"
-				"<fontconfig>\n");
+					  "<?xml version=\"1.0\"?>\n"
+					  "<!DOCTYPE fontconfig SYSTEM "
+					  "\"urn:fontconfig:fonts.dtd\">\n"
+					  "<fontconfig>\n");
 		struct {
 			const char* host;
 			const char* jail;
@@ -1766,8 +1766,8 @@ static int build_skeleton(sandbox_t* sb, const sandbox_plan_t* plan) {
 		return -1;
 	}
 
-	// flatpak always exposes the host's os-release here, and sandboxes read it
-	// (GeForce NOW's launcher cats it); a missing file makes them guess.
+	// flatpak always exposes the host's os-release here, and sandboxes read
+	// it (GeForce NOW's launcher cats it); a missing file makes them guess.
 	snprintf(p, sizeof(p), "%s/run/host/os-release", root);
 	if (copy_file("/etc/os-release", p, 0644) != FPKG_OK)
 		fpkg_warnf("no host os-release at %s", p);
@@ -1941,7 +1941,6 @@ static void prune_ld_so_caches(const char* cache_dir) {
 	for (size_t i = LD_SO_CACHE_KEEP; i < n; i++) unlink(files[i].path);
 }
 
-
 static bool dir_writable(const char* dir) {
 	assert(dir != NULL);
 	char probe[PATH_MAX];
@@ -1992,8 +1991,8 @@ static int writable_mimic(sandbox_t* sb, const char* target_dir) {
 		// Restore the owner too, or a dir that was the user's comes
 		// back root-owned and the app loses write access to its tree.
 		if (orig_st.st_uid != 0 || orig_st.st_gid != 0) {
-			if (chown(target_dir, orig_st.st_uid,
-				  orig_st.st_gid) != 0)
+			if (chown(target_dir, orig_st.st_uid, orig_st.st_gid) !=
+			    0)
 				fpkg_warnf("writable_mimic: chown %s: %s",
 					   target_dir, strerror(errno));
 		}
@@ -2244,8 +2243,7 @@ static char* store_path_fallback(const char* home, const char* host_path) {
 // Copy one preload shim into the jail root.  A short write or a failed
 // close is reported like a missing shim: the app would otherwise start
 // without the interposer and fail somewhere unrelated.
-static void copy_shim(const char* jailroot, const char* name,
-		      const char* why) {
+static void copy_shim(const char* jailroot, const char* name, const char* why) {
 	char from[PATH_MAX], to[PATH_MAX];
 	snprintf(from, sizeof(from), "/usr/local/lib/flatpkg/%s", name);
 	snprintf(to, sizeof(to), "%s/.%s", jailroot, name);
@@ -2259,7 +2257,8 @@ static int stage_shims(sandbox_t* sb) {
 		const char* why;
 	} shims[] = {
 		{"signalfd_shim.so", "launch-client signal watching will fail"},
-		{"seccomp_shim.so", "sandbox will not block mount/unshare/etc."},
+		{"seccomp_shim.so",
+		 "sandbox will not block mount/unshare/etc."},
 		{"memfd_shim.so", "JVM -XX:+UseZGC will fail to start"},
 		{"syncobj_shim.so", "Vulkan apps may abort on fence status"},
 		{"rlimit_shim.so", "RLIMIT_NICE/RTPRIO/RTTIME reads will fail"},
@@ -2392,7 +2391,8 @@ static int stage_etc(sandbox_t* sb) {
 			snprintf(etc_mnt, sizeof(etc_mnt), "%s/etc",
 				 sb->jailroot);
 			if (m_tmpfs(sb, etc_mnt) != 0) return -1;
-			// 0755, not m_tmpfs's sticky 1777: /etc is this app's alone.
+			// 0755, not m_tmpfs's sticky 1777: /etc is this app's
+			// alone.
 			if (chmod(etc_mnt, 0755) != 0)
 				fpkg_warnf("chmod %s: %s", etc_mnt,
 					   strerror(errno));
@@ -2471,15 +2471,16 @@ static int stage_etc(sandbox_t* sb) {
 					if (ensure_file(sto, &created) != 0) {
 						fpkg_warnf("cannot create %s",
 							   sto);
-					} else if (m_nullfs(sb, sfrom, sto, true) !=
-						   0) {
+					} else if (m_nullfs(sb, sfrom, sto,
+							    true) != 0) {
 						fpkg_warnf("cannot bind %s",
 							   sto);
 						// An empty placeholder is worse
-						// than no file: glib reads it as
-						// an invalid machine-id and stops
-						// falling back.  Only remove what
-						// this call created.
+						// than no file: glib reads it
+						// as an invalid machine-id and
+						// stops falling back.  Only
+						// remove what this call
+						// created.
 						if (created) (void)unlink(sto);
 					}
 				}
@@ -2582,8 +2583,8 @@ static void run_ldconfig(sandbox_t* sb, const char* cache_dest) {
 			 sb->jailroot, sb->jailroot, sb->jailroot, sb->jailroot,
 			 sb->jailroot);
 		setenv("LD_LIBRARY_PATH", ldp, 1);
-		char* const av[] = {(char*)"ldconfig", (char*)"-r", sb->jailroot,
-				    NULL};
+		char* const av[] = {(char*)"ldconfig", (char*)"-r",
+				    sb->jailroot, NULL};
 		execv(sb->ldconfig_path, av);
 		_exit(127);
 	}
@@ -2643,8 +2644,8 @@ static void store_ld_cache(const char* cache_dest, const char* cache_store,
 	if (in_fd < 0) return;
 	struct stat ist;
 	if (fstat(in_fd, &ist) == 0 && ist.st_size > 0) {
-		int out_fd = open(cache_store,
-				  O_WRONLY | O_CREAT | O_TRUNC, 0644);
+		int out_fd =
+			open(cache_store, O_WRONLY | O_CREAT | O_TRUNC, 0644);
 		if (out_fd >= 0) {
 			char buf[65536];
 			ssize_t n = 0;
@@ -2676,8 +2677,7 @@ static int stage_ld_cache(sandbox_t* sb) {
 	ld_cache_key(sb, sum, sizeof(sum));
 
 	char cache_dir[PATH_MAX];
-	snprintf(cache_dir, sizeof(cache_dir), "%s/cache/ld.so",
-		 store_root());
+	snprintf(cache_dir, sizeof(cache_dir), "%s/cache/ld.so", store_root());
 	mkdir_p(cache_dir, 0755);
 
 	char cache_store[PATH_MAX];
@@ -2782,7 +2782,8 @@ static void clear_dead_app_locks(const sandbox_plan_t* plan) {
 			    errno == ESRCH && lst.st_ino == st.st_ino &&
 			    lst.st_dev == st.st_dev &&
 			    unlinkat(dfd, nm, 0) == 0)
-				fpkg_debugf("dropped stale lock %s/%s", dir, nm);
+				fpkg_debugf("dropped stale lock %s/%s", dir,
+					    nm);
 		}
 		close(fd);
 	}
@@ -2916,7 +2917,8 @@ static int stage_home(sandbox_t* sb, const sandbox_plan_t* plan) {
 		// $HOME (Firefox's ~/.mozilla, an app's own ~/.<name>) must
 		// outlive the sandbox.  XDG_*_HOME and the spawn shim spell the
 		// same dir as ~/.var/app/<id>/..., so it is mounted there too.
-		if (m_nullfs(sb, plan->app_data_dir, hto, false) != 0) return -1;
+		if (m_nullfs(sb, plan->app_data_dir, hto, false) != 0)
+			return -1;
 	}
 
 	snprintf(appto, sizeof(appto), "%s/.var/app/%s", hto, sb->app_id);
@@ -2989,7 +2991,8 @@ static bool grant_narrowed_below(const sandbox_plan_t* plan,
 		// A persistent grant is the app's own data directory, mounted
 		// over the home it already sits in; it is not a request that
 		// narrows anything.
-		if (o == g || o->mode == FS_GRANT_HIDE || o->persistent) continue;
+		if (o == g || o->mode == FS_GRANT_HIDE || o->persistent)
+			continue;
 		if (strncmp(o->jail_path, g->jail_path, gl) != 0) continue;
 		if (o->jail_path[gl] != '/') continue;
 		if ((o->mode == FS_GRANT_RO) != want_ro) return true;
@@ -3020,8 +3023,8 @@ static bool host_mount_narrowed(const sandbox_plan_t* plan, const char* name,
 }
 
 // Handle one grant; returns 1 when its host path was missing.
-static int apply_grant(sandbox_t* sb, const sandbox_plan_t* plan,
-		       fs_grant_t* g, bool home_granted) {
+static int apply_grant(sandbox_t* sb, const sandbox_plan_t* plan, fs_grant_t* g,
+		       bool home_granted) {
 	if (g->mode != FS_GRANT_HIDE && strcmp(g->jail_path, "/run/host") == 0)
 		return 0;
 
@@ -3029,8 +3032,8 @@ static int apply_grant(sandbox_t* sb, const sandbox_plan_t* plan,
 		char to[PATH_MAX];
 		snprintf(to, sizeof(to), "%s%s", sb->jailroot, g->jail_path);
 		if ((jail_path_under_home(sb, plan, to)
-			 ? mkdir_as_caller(plan, to, 0755)
-			 : mkdir_p(to, 0755)) != 0) {
+			     ? mkdir_as_caller(plan, to, 0755)
+			     : mkdir_p(to, 0755)) != 0) {
 			fpkg_warnf("cannot create hide point %s, skipping",
 				   g->jail_path);
 			return 0;
@@ -3043,10 +3046,11 @@ static int apply_grant(sandbox_t* sb, const sandbox_plan_t* plan,
 	if (g->persistent && home_granted) return 0;
 
 	if (grant_narrowed_below(plan, g)) {
-		fpkg_warnf("not mounting '%s': a narrower grant inside it asks "
-			   "for the other mode, which a later mount here cannot "
-			   "give it",
-			   g->jail_path);
+		fpkg_warnf(
+			"not mounting '%s': a narrower grant inside it asks "
+			"for the other mode, which a later mount here cannot "
+			"give it",
+			g->jail_path);
 		return 0;
 	}
 
@@ -3076,15 +3080,16 @@ static int apply_grant(sandbox_t* sb, const sandbox_plan_t* plan,
 	snprintf(to, sizeof(to), "%s%s", sb->jailroot, g->jail_path);
 	{
 		// Decided before making the mount point; see mount_covering().
-		const sb_mount_t* cover =
-			mount_covering(sb->mounts, sb->nmounts, g->host_path, to);
+		const sb_mount_t* cover = mount_covering(
+			sb->mounts, sb->nmounts, g->host_path, to);
 		if (cover != NULL) {
 			struct statfs cfs;
 			bool cover_ro = statfs(cover->to, &cfs) == 0 &&
 					(cfs.f_flags & MNT_RDONLY) != 0;
 			bool want_ro = (g->mode == FS_GRANT_RO);
-			bool same_source = cover->from != NULL &&
-					   strcmp(cover->from, g->host_path) == 0;
+			bool same_source =
+				cover->from != NULL &&
+				strcmp(cover->from, g->host_path) == 0;
 
 			// The same view twice, or the permissions wanted are
 			// already the answer: nothing to mount.
@@ -3098,12 +3103,13 @@ static int apply_grant(sandbox_t* sb, const sandbox_plan_t* plan,
 			// wider mount's permissions stay the answer - which is
 			// how a read-only child ended up writable through the
 			// parent.
-			fpkg_debugf("'%s' narrows the grant of %s", g->jail_path,
-				    cover->from);
+			fpkg_debugf("'%s' narrows the grant of %s",
+				    g->jail_path, cover->from);
 		}
 	}
-	if ((jail_path_under_home(sb, plan, to) ? mkdir_as_caller(plan, to, 0755)
-					       : mkdir_p(to, 0755)) != 0) {
+	if ((jail_path_under_home(sb, plan, to)
+		     ? mkdir_as_caller(plan, to, 0755)
+		     : mkdir_p(to, 0755)) != 0) {
 		fpkg_warnf("cannot create mount point for '%s', skipping",
 			   g->jail_path);
 		return 0;
@@ -3164,8 +3170,9 @@ static int stage_grants(sandbox_t* sb, const sandbox_plan_t* plan) {
 			size_t key = order[i];
 			size_t j = i;
 
-			while (j > 0 && grant_depth(&plan->grants[order[j - 1]]) >
-						grant_depth(&plan->grants[key])) {
+			while (j > 0 &&
+			       grant_depth(&plan->grants[order[j - 1]]) >
+				       grant_depth(&plan->grants[key])) {
 				order[j] = order[j - 1];
 				j--;
 			}
@@ -3224,8 +3231,7 @@ static void stage_xdg_socket_links(sandbox_t* sb, const sandbox_plan_t* plan,
 		char base[256];
 		char sock[PATH_MAX], link[PATH_MAX];
 
-		if (!host_wayland_display(plan, base, sizeof(base)))
-			return;
+		if (!host_wayland_display(plan, base, sizeof(base))) return;
 		snprintf(sock, sizeof(sock), "%s/%s", plan->xdg_runtime_dir,
 			 base);
 		if (access(sock, R_OK) == 0) {
@@ -3240,8 +3246,7 @@ static void stage_xdg_socket_links(sandbox_t* sb, const sandbox_plan_t* plan,
 	if (hostxdg_bound && plan->sock_session_bus) {
 		char bsock[PATH_MAX], link[PATH_MAX];
 
-		snprintf(bsock, sizeof(bsock), "%s/bus",
-			 plan->xdg_runtime_dir);
+		snprintf(bsock, sizeof(bsock), "%s/bus", plan->xdg_runtime_dir);
 		if (access(bsock, R_OK) == 0) {
 			snprintf(link, sizeof(link), "%s/bus", runuser);
 			(void)unlink(link);
@@ -3256,7 +3261,7 @@ static void stage_xdg_socket_links(sandbox_t* sb, const sandbox_plan_t* plan,
 
 			if (g->mode == FS_GRANT_HIDE) continue;
 			if (strncmp(g->host_path, plan->xdg_runtime_dir, xl) !=
-				0 ||
+				    0 ||
 			    g->host_path[xl] != '/')
 				continue;
 			struct stat gst;
@@ -3344,8 +3349,7 @@ static int stage_pulseaudio(sandbox_t* sb, const sandbox_plan_t* plan) {
 		char hostdir[PATH_MAX], to[PATH_MAX];
 		snprintf(hostdir, sizeof(hostdir), "%s/run/flatpak/pulse-host",
 			 sb->jailroot);
-		snprintf(to, sizeof(to), "%s/run/flatpak/pulse",
-			 sb->jailroot);
+		snprintf(to, sizeof(to), "%s/run/flatpak/pulse", sb->jailroot);
 		if (mkdir_p(hostdir, 0755) != 0 || mkdir_p(to, 0755) != 0)
 			return -1;
 		if (m_nullfs(sb, pdir, hostdir, true) == 0) {
@@ -3407,8 +3411,7 @@ static void stage_ssh_agent(sandbox_t* sb, const sandbox_plan_t* plan) {
 				return;
 			}
 			if (bind_host_socket_dir(sb, sock,
-						 "/run/flatpak/ssh-agent") ==
-			    0)
+						 "/run/flatpak/ssh-agent") == 0)
 				sb->ssh_auth_bound = true;
 			else
 				fpkg_warnf("could not expose ssh agent (%s)",
@@ -3476,8 +3479,7 @@ static void stage_gssproxy(sandbox_t* sb, const sandbox_plan_t* plan) {
 				char link[PATH_MAX];
 				snprintf(link, sizeof(link),
 					 "%s/run/user/%u/gssproxy",
-					 sb->jailroot,
-					 (unsigned)plan->uid);
+					 sb->jailroot, (unsigned)plan->uid);
 				make_symlink("/run/flatpak/gssproxy", link);
 			} else {
 				fpkg_warnf("could not expose gssproxy");
@@ -3486,15 +3488,13 @@ static void stage_gssproxy(sandbox_t* sb, const sandbox_plan_t* plan) {
 	}
 }
 
-static int stage_document_portal(sandbox_t* sb,
-				 const sandbox_plan_t* plan) {
+static int stage_document_portal(sandbox_t* sb, const sandbox_plan_t* plan) {
 	char doc_host[PATH_MAX], doc_byapp[PATH_MAX];
 	char doc_to[PATH_MAX];
 	const char* doc_src = NULL;
 	bool doc_ro = true;
 
-	snprintf(doc_host, sizeof(doc_host), "%s/doc",
-		 plan->xdg_runtime_dir);
+	snprintf(doc_host, sizeof(doc_host), "%s/doc", plan->xdg_runtime_dir);
 	snprintf(doc_byapp, sizeof(doc_byapp), "%s/by-app/%s", doc_host,
 		 sb->app_id);
 	snprintf(doc_to, sizeof(doc_to), "%s/run/flatpak/doc", sb->jailroot);
@@ -3749,7 +3749,8 @@ static int stage_font_cache(sandbox_t* sb, const sandbox_plan_t* plan) {
 			if (m_tmpfs(sb, fc) != 0)
 				fpkg_warnf("could not tmpfs %s", fc);
 		}
-		// Same for the user's fontconfig cache: bind read-only, else tmpfs.
+		// Same for the user's fontconfig cache: bind read-only, else
+		// tmpfs.
 		char ucache[PATH_MAX], ust[PATH_MAX];
 		snprintf(ucache, sizeof(ucache), "%s/.cache/fontconfig",
 			 plan->home_dir);
@@ -3839,10 +3840,9 @@ static int stage_fonts(sandbox_t* sb, const sandbox_plan_t* plan) {
 // view instead of being covered by it - a later mount is what the app sees.
 static int stage_host_mounts(sandbox_t* sb, const sandbox_plan_t* plan) {
 	static const char* protected_dirs[] = {
-		".",	  "..",	   "app",  "bin",  "boot",	"compat",
-		"dev",	  "efi",   "etc",  "lib",  "lib32", "lib64",
-		"proc",	  "root",  "run",  "sbin", "sys",   "tmp",
-		"usr",	  "var",   NULL};
+		".",   "..",   "app", "bin",   "boot",	"compat", "dev",
+		"efi", "etc",  "lib", "lib32", "lib64", "proc",	  "root",
+		"run", "sbin", "sys", "tmp",   "usr",	"var",	  NULL};
 	DIR* d;
 	bool ro = true;
 
@@ -3864,7 +3864,8 @@ static int stage_host_mounts(sandbox_t* sb, const sandbox_plan_t* plan) {
 			struct stat st;
 
 			for (int i = 0; protected_dirs[i]; i++)
-				if (strcmp(protected_dirs[i], de->d_name) == 0) {
+				if (strcmp(protected_dirs[i], de->d_name) ==
+				    0) {
 					skip = true;
 					break;
 				}
@@ -4027,7 +4028,8 @@ void stage_dev_shm(sandbox_t* sb, const sandbox_plan_t* plan) {
 			if (m_nullfs(sb, shm_host, shmdir, false) != 0) {
 				fpkg_warnf("could not bind per-app /dev/shm, "
 					   "falling back to tmpfs");
-				if (m_tmpfs_sized(sb, shmdir, TMPFS_SIZE_SHM) != 0)
+				if (m_tmpfs_sized(sb, shmdir, TMPFS_SIZE_SHM) !=
+				    0)
 					fpkg_warnf("could not mount /dev/shm");
 			}
 		} else {

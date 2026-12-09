@@ -93,8 +93,10 @@ static void devfs_install_set(int set, bool include_base, bool hide,
 	(void)devfs_rule(set, -1, devnull, "delset", NULL, NULL, NULL);
 	if (include_base &&
 	    devfs_rule(set, -1, devnull, "add", "include", base, NULL) != 0)
-		fpkg_warnf("devfs ruleset %d: cannot include base ruleset", set);
-	if (hide && devfs_rule(set, -1, devnull, "add", "hide", NULL, NULL) != 0)
+		fpkg_warnf("devfs ruleset %d: cannot include base ruleset",
+			   set);
+	if (hide &&
+	    devfs_rule(set, -1, devnull, "add", "hide", NULL, NULL) != 0)
 		fpkg_warnf("devfs ruleset %d: cannot add hide rule", set);
 	for (size_t i = 0; paths[i] != NULL; i++)
 		if (devfs_rule(set, -1, devnull, "add", "path", paths[i],
@@ -105,10 +107,10 @@ static void devfs_install_set(int set, bool include_base, bool hide,
 }
 
 static const char* const devfs_base_paths[] = {
-	"null", "zero", "random", "urandom", "shm/*", "pts/*", "ptmx",
-	"tty", "fd", "fd/*", "stdin", "stdout", "stderr", NULL};
-static const char* const devfs_dri_paths[] = {
-	"dri", "dri/*", "drm", "drm/*", NULL};
+	"null", "zero", "random", "urandom", "shm/*",  "pts/*",	 "ptmx",
+	"tty",	"fd",	"fd/*",	  "stdin",   "stdout", "stderr", NULL};
+static const char* const devfs_dri_paths[] = {"dri", "dri/*", "drm", "drm/*",
+					      NULL};
 static const char* const devfs_vmm_paths[] = {"vmm", "vmm/*", NULL};
 static const char* const devfs_input_paths[] = {"input", "input/*", NULL};
 
@@ -162,12 +164,13 @@ static int alloc_devfs_ruleset(const sandbox_plan_t* plan) {
 	}
 
 	if (ruleset < 0) {
-		fpkg_errorf("no free devfs ruleset number (min %d max %d): a "
-			    "mounted devfs still refers to every one of them, "
-			    "so a jail or sandbox is holding them.  Check `jls` "
-			    "and `mount -p | grep devfs`, then restart flatpkgd, "
-			    "which sweeps the stale ones",
-			    FLATPKG_RULESET_MIN, FLATPKG_RULESET_MAX);
+		fpkg_errorf(
+			"no free devfs ruleset number (min %d max %d): a "
+			"mounted devfs still refers to every one of them, "
+			"so a jail or sandbox is holding them.  Check `jls` "
+			"and `mount -p | grep devfs`, then restart flatpkgd, "
+			"which sweeps the stale ones",
+			FLATPKG_RULESET_MIN, FLATPKG_RULESET_MAX);
 		if (devnull >= 0) close(devnull);
 		return -1;
 	}
@@ -222,9 +225,9 @@ static void chown_dev_nodes(sandbox_t* sb, const sandbox_plan_t* plan) {
 			char node[PATH_MAX];
 			snprintf(node, sizeof(node), "%s/%s", dir, de->d_name);
 			struct stat st;
-			// Both operations are relative to the open directory and
-			// neither follows a symlink, so a swapped path cannot
-			// redirect the chown.
+			// Both operations are relative to the open directory
+			// and neither follows a symlink, so a swapped path
+			// cannot redirect the chown.
 			if (fstatat(dfd, de->d_name, &st,
 				    AT_SYMLINK_NOFOLLOW) != 0 ||
 			    !(S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode)))
@@ -272,8 +275,9 @@ static void own_tree_dir_at(sandbox_t* sb, uid_t uid, gid_t gid, int fd,
 			bound = strcmp(sb->mounts[i].fstype, "tmpfs") != 0;
 		}
 		if (bound) continue;
-		int cfd = openat(dfd, de->d_name,
-				 O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+		int cfd =
+			openat(dfd, de->d_name,
+			       O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 		if (cfd < 0) continue;
 		if (fchown(cfd, uid, gid) != 0) {
 			fpkg_debugf("chown %s: %s", child, strerror(errno));
@@ -317,8 +321,9 @@ int drm_devt_map(char* out, size_t outlen) {
 
 		snprintf(path, sizeof(path), "/dev/dri/%s", names[i]);
 		if (stat(path, &st) != 0) continue;
-		// snprintf's return is what it would have written, so adding it to
-		// an offset underflows on a short buffer; refuse the entry whole.
+		// snprintf's return is what it would have written, so adding it
+		// to an offset underflows on a short buffer; refuse the entry
+		// whole.
 		if (!fpkg_buf_append(out, outlen, &off, "%s%s:%llu",
 				     off > 0 ? ";" : "", path,
 				     (unsigned long long)st.st_rdev)) {
@@ -482,9 +487,9 @@ extern int fpkg_test_unmount(const char* dir, int flags);
 typedef struct {
 	char path[PATH_MAX];
 	// unmount(2) takes an fsid in decimal: "FSID:<val0>:<val1>".  The id
-	// names the mounted filesystem itself, so a path the app can swap cannot
-	// redirect the unmount, and a mount point that has been unlinked still has
-	// a handle.
+	// names the mounted filesystem itself, so a path the app can swap
+	// cannot redirect the unmount, and a mount point that has been unlinked
+	// still has a handle.
 	char fsid[64];
 } mount_ent_t;
 
@@ -713,8 +718,8 @@ void sandbox_gc_rulesets(void) {
 	int p[2];
 	char buf[4096];
 	size_t n = 0;
-	char* argv[] = {(char*)"/sbin/devfs", (char*)"rule",
-			(char*)"showsets", NULL};
+	char* argv[] = {(char*)"/sbin/devfs", (char*)"rule", (char*)"showsets",
+			NULL};
 
 	if (pipe(p) != 0) return;
 	if (run_program(argv, -1, p[1], -1) != 0) {
@@ -735,17 +740,18 @@ void sandbox_gc_rulesets(void) {
 	buf[n] = '\0';
 
 	int devnull = open("/dev/null", O_WRONLY);
-	for (char* save = NULL, *tok = strtok_r(buf, " \t\n", &save); tok != NULL;
-	     tok = strtok_r(NULL, " \t\n", &save)) {
+	for (char *save = NULL, *tok = strtok_r(buf, " \t\n", &save);
+	     tok != NULL; tok = strtok_r(NULL, " \t\n", &save)) {
 		char* end = NULL;
 		long v = strtol(tok, &end, 10);
 
 		if (end == tok || *end != '\0') continue;
-		if (v < FLATPKG_RULESET_MIN || v > FLATPKG_RULESET_MAX) continue;
+		if (v < FLATPKG_RULESET_MIN || v > FLATPKG_RULESET_MAX)
+			continue;
 		// A set a live mount still uses refuses the delete; the next
 		// sweep gets it.
-		if (devfs_rule((int)v, -1, devnull, "delset", NULL, NULL, NULL) ==
-		    0)
+		if (devfs_rule((int)v, -1, devnull, "delset", NULL, NULL,
+			       NULL) == 0)
 			fpkg_infof("dropped stale devfs ruleset %ld", v);
 	}
 	if (devnull >= 0) close(devnull);
@@ -827,8 +833,8 @@ void sandbox_teardown(sandbox_t* sb) {
 	if (sb->devfs_ruleset > 0) {
 		int devnull = open("/dev/null", O_WRONLY);
 
-		(void)devfs_rule(sb->devfs_ruleset, -1, devnull, "delset",
-				 NULL, NULL, NULL);
+		(void)devfs_rule(sb->devfs_ruleset, -1, devnull, "delset", NULL,
+				 NULL, NULL);
 		if (devnull >= 0) close(devnull);
 		sb->devfs_ruleset = 0;
 	}

@@ -47,7 +47,8 @@ static bool ref_is_pinned(const char* s) {
 }
 
 // FLATPKG_FORWARD_FDS names descriptors to carry into the sandbox on those same
-// numbers. Mismatched numbers are refused, not dropped: silently losing one fails later.
+// numbers. Mismatched numbers are refused, not dropped: silently losing one
+// fails later.
 static int forward_targets(int* fds, size_t* nfds, char* list, size_t listsz) {
 	const char* s = cli_getenv("FLATPKG_FORWARD_FDS");
 	const char* bad_at = NULL;
@@ -278,8 +279,9 @@ static bool typed_request(const cli_req_t* req, fp_req_t* out, char** owned,
 		}
 		return n > 0;
 	case CMD_OVERRIDE:
-		// Only the system scope is a request (cli_req_is_local() keeps the rest in the
-		// caller's process). The text is allocated here and owned by the caller.
+		// Only the system scope is a request (cli_req_is_local() keeps
+		// the rest in the caller's process). The text is allocated here
+		// and owned by the caller.
 		out->type = FP_REQ_OVERRIDE;
 		out->u.override.app_id = (char*)(n > 0 ? op[0] : "");
 		out->u.override.flags = req->over_reset ? FP_OVERRIDE_RESET : 0;
@@ -441,7 +443,8 @@ static int prefetch_meta(int fd, const char* const* refs, size_t n) {
 		nvlist_destroy(nvl);
 		if (e != FP_P_OK) return 1;
 		if (ev.type == FP_EV_META) {
-			if (ev.u.meta.ref == NULL || ev.u.meta.metadata == NULL ||
+			if (ev.u.meta.ref == NULL ||
+			    ev.u.meta.metadata == NULL ||
 			    ostree_plan_meta_add(ev.u.meta.ref,
 						 ev.u.meta.metadata) != 0) {
 				fp_event_free(&ev);
@@ -570,8 +573,7 @@ static int start_user_daemon(const char* path) {
 		execl(FPKG_DAEMON_PATH, "flatpkgd", "--user", (char*)NULL);
 		_exit(127);
 	}
-	while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
-		;
+	while (waitpid(pid, &status, 0) < 0 && errno == EINTR);
 	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return -1;
 	for (int i = 0; i < 100; i++) {
 		if (access(path, F_OK) == 0) return 0;
@@ -581,22 +583,22 @@ static int start_user_daemon(const char* path) {
 }
 
 static int typed_unreachable(const typed_ctx_t* c, int err) {
-	return daemon_unreachable_path(c->user && !c->launch_via_root
-					  ? c->user_socket
-					  : FPKG_SOCKET,
-				       err);
+	return daemon_unreachable_path(
+		c->user && !c->launch_via_root ? c->user_socket : FPKG_SOCKET,
+		err);
 }
 
 static int typed_connect(typed_ctx_t* c) {
-	const char* path = c->user && !c->launch_via_root ? c->user_socket
-							  : FPKG_SOCKET;
+	const char* path =
+		c->user && !c->launch_via_root ? c->user_socket : FPKG_SOCKET;
 	bool started = false;
 
 	ignore_sigpipe();
 	for (int attempt = 0; attempt < 100; attempt++) {
 		if (connect_socket(c, path) == 0) {
-			// The user daemon's socket can be answered by anyone who
-			// can create the directory; only this uid may serve it.
+			// The user daemon's socket can be answered by anyone
+			// who can create the directory; only this uid may serve
+			// it.
 			if (c->user && !c->launch_via_root) {
 				uid_t peer = (uid_t)-1;
 				gid_t pgid = (gid_t)-1;
@@ -605,8 +607,8 @@ static int typed_connect(typed_ctx_t* c) {
 				    peer != getuid()) {
 					close(c->fd);
 					c->fd = -1;
-					return daemon_unreachable_path(
-						path, EACCES);
+					return daemon_unreachable_path(path,
+								       EACCES);
 				}
 			}
 			return 0;
@@ -657,8 +659,9 @@ static int typed_send_stdio(typed_ctx_t* c) {
 	nvlist_t* nvl = NULL;
 	int e;
 
-	// The daemon relays this stdin to the app's pty, so it must arrive unedited and
-	// unechoed; the pty does both. Only stdin: stdout and stderr may be files.
+	// The daemon relays this stdin to the app's pty, so it must arrive
+	// unedited and unechoed; the pty does both. Only stdin: stdout and
+	// stderr may be files.
 	if (isatty(STDIN_FILENO)) client_enter_raw_stdin();
 	// The caller's own stdio goes with the run, not through us.
 	memset(&sio, 0, sizeof(sio));
@@ -715,16 +718,13 @@ static bool typed_apply_from_plan(typed_ctx_t* c, const char* what) {
 	for (size_t k = 0; k < c->plan.cs.count; k++) {
 		c->plan_rows[k].type = (uint32_t)c->plan.cs.items[k].type;
 		c->plan_rows[k].ref = c->plan.cs.items[k].ref;
-		c->plan_rows[k].old_version =
-			c->plan.cs.items[k].old_version;
-		c->plan_rows[k].new_version =
-			c->plan.cs.items[k].new_version;
+		c->plan_rows[k].old_version = c->plan.cs.items[k].old_version;
+		c->plan_rows[k].new_version = c->plan.cs.items[k].new_version;
 	}
 	memset(&c->typed, 0, sizeof(c->typed));
 	c->typed.type = FP_REQ_APPLY;
 	c->typed.u.apply.flags = 0;
-	c->typed.u.apply.remote =
-		c->plan.remote != NULL ? c->plan.remote : "";
+	c->typed.u.apply.remote = c->plan.remote != NULL ? c->plan.remote : "";
 	c->typed.u.apply.rows = c->plan_rows;
 	c->typed.u.apply.nrows = c->plan.cs.count;
 	return true;
@@ -808,9 +808,10 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 		if (row->remote != NULL && strstr(row->ref, id) != NULL)
 			remote = row->remote;
 	}
-	info_line(lines, n, FP_SGR_BOLD "%-16s %s" FP_SGR_RESET,
-		  "Field", "Value");
-	info_line(lines, n, "---------------- --------------------------------");
+	info_line(lines, n, FP_SGR_BOLD "%-16s %s" FP_SGR_RESET, "Field",
+		  "Value");
+	info_line(lines, n,
+		  "---------------- --------------------------------");
 	info_kv(lines, n, "App", id);
 	info_kv(lines, n, "Remote", remote);
 
@@ -822,8 +823,8 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 	    store_resolve(id, &sb, &meta) != 0) {
 		const char* text = NULL;
 		const char* ref = NULL;
-		fp_spin_t sp = fp_spin_init("ostree", "",
-					    "fetching metadata...");
+		fp_spin_t sp =
+			fp_spin_init("ostree", "", "fetching metadata...");
 
 		for (size_t i = 0; i < c->plan.cs.count; i++) {
 			if (strstr(c->plan.cs.items[i].ref, id) != NULL) {
@@ -849,20 +850,25 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 
 				if (end == NULL) end = p + strlen(p);
 				len = (size_t)(end - p);
-				if (len >= sizeof(buf) - 1) len = sizeof(buf) - 2;
+				if (len >= sizeof(buf) - 1)
+					len = sizeof(buf) - 2;
 				memcpy(buf, p, len);
 				buf[len] = '\0';
 				eq = strchr(buf, '=');
 				if (eq != NULL) {
 					*eq = '\0';
 					if (strcmp(buf, "version") == 0)
-						info_kv(lines, n, "Version", eq + 1);
+						info_kv(lines, n, "Version",
+							eq + 1);
 					else if (strcmp(buf, "runtime") == 0)
-						info_kv(lines, n, "Runtime", eq + 1);
+						info_kv(lines, n, "Runtime",
+							eq + 1);
 					else if (strcmp(buf, "sdk") == 0)
-						info_kv(lines, n, "SDK", eq + 1);
+						info_kv(lines, n, "SDK",
+							eq + 1);
 					else if (strcmp(buf, "command") == 0)
-						info_kv(lines, n, "Command", eq + 1);
+						info_kv(lines, n, "Command",
+							eq + 1);
 				}
 				p = *end == '\n' ? end + 1 : end;
 			}
@@ -917,10 +923,11 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 	}
 	info_line(lines, n, "");
 	info_line(lines, n, FP_SGR_BOLD "Permissions" FP_SGR_RESET);
-	info_line(lines, n, "---------------- --------------------------------");
+	info_line(lines, n,
+		  "---------------- --------------------------------");
 	{
 		char* text = overrides_to_text(&meta);
-		char* save = NULL, *ln;
+		char *save = NULL, *ln;
 
 		if (text != NULL) {
 			for (ln = strtok_r(text, "\n", &save); ln;
@@ -939,7 +946,8 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 	}
 	info_line(lines, n, "");
 	info_line(lines, n, FP_SGR_BOLD "Metadata" FP_SGR_RESET);
-	info_line(lines, n, "---------------- --------------------------------");
+	info_line(lines, n,
+		  "---------------- --------------------------------");
 	{
 		char mpath[PATH_MAX];
 		FILE* f;
@@ -989,7 +997,8 @@ static void typed_show_info(void* ctx) {
 			for (size_t k = 0; k < napps; k++)
 				if (strcmp(apps[k], r.id) == 0) seen = true;
 			if (!seen) {
-				apps = realloc(apps, (napps + 1) * sizeof(*apps));
+				apps = realloc(apps,
+					       (napps + 1) * sizeof(*apps));
 				if (apps == NULL) {
 					fpkg_errorf("out of memory");
 					exit(1);
@@ -1018,9 +1027,8 @@ static void typed_show_info(void* ctx) {
 }
 
 static int typed_confirm(typed_ctx_t* c) {
-	fp_confirm_choice_t choice =
-		fp_prompt_confirm_choice("Apply changes?", true,
-					 typed_show_info, c);
+	fp_confirm_choice_t choice = fp_prompt_confirm_choice(
+		"Apply changes?", true, typed_show_info, c);
 
 	return choice == FP_CONFIRM_YES ? 0 : 1;
 }
@@ -1057,22 +1065,24 @@ static bool typed_plan_install(typed_ctx_t* c, int* status) {
 		const char* planned[FP_APPLY_MAX];
 		size_t nplanned = 0;
 
-		for (size_t k = 0; k < c->plan.cs.count && k < FP_APPLY_MAX; k++) {
+		for (size_t k = 0; k < c->plan.cs.count && k < FP_APPLY_MAX;
+		     k++) {
 			flatpkg_change_t* row = &c->plan.cs.items[k];
-			// Only rows that will be changed need metadata.  The solver
-			// leaves a KEEP row for every installed app; prefetching those
-			// used first_remote(), which is the wrong remote for apps from
-			// another repo, and failed the whole install.
+			// Only rows that will be changed need metadata.  The
+			// solver leaves a KEEP row for every installed app;
+			// prefetching those used first_remote(), which is the
+			// wrong remote for apps from another repo, and failed
+			// the whole install.
 			if (row->type != FP_CHANGE_INSTALL &&
 			    row->type != FP_CHANGE_UPGRADE &&
 			    row->type != FP_CHANGE_DOWNGRADE &&
 			    row->type != FP_CHANGE_REINSTALL)
 				continue;
-			// The solver writes extension rows as extension/<id>/...; the
-			// remote publishes them under the runtime prefix, so they are
-			// not directly fetchable and are left to the planner.
-			if (strncmp(row->ref, "extension/", 10) == 0)
-				continue;
+			// The solver writes extension rows as
+			// extension/<id>/...; the remote publishes them under
+			// the runtime prefix, so they are not directly
+			// fetchable and are left to the planner.
+			if (strncmp(row->ref, "extension/", 10) == 0) continue;
 			planned[nplanned++] = row->ref;
 		}
 		if (prefetch_meta(c->fd, planned, nplanned) != 0) {
@@ -1133,8 +1143,8 @@ static bool typed_plan_upgrade(typed_ctx_t* c, int* status) {
 	if (c->req.prune) uf |= FLATPKG_SOLVERF_PRUNE;
 	if (c->req.available) uf |= FLATPKG_SOLVERF_AVAILABLE;
 	if (c->req.g.simulate) uf |= FLATPKG_SOLVERF_SIMULATE;
-	if (ostree_plan_upgrade(uf, (const char* const*)c->req.ops,
-				c->req.nops, &c->plan) != 0) {
+	if (ostree_plan_upgrade(uf, (const char* const*)c->req.ops, c->req.nops,
+				&c->plan) != 0) {
 		*status = 1;
 		return false;
 	}
@@ -1214,8 +1224,7 @@ static int typed_send_request(typed_ctx_t* c) {
 				 c->fwd[i]);
 			nvlist_add_descriptor(nvl, name, c->fwd[i]);
 		}
-		if (e == FP_P_OK && nvlist_error(nvl) != 0)
-			e = FP_P_ERR_NOMEM;
+		if (e == FP_P_OK && nvlist_error(nvl) != 0) e = FP_P_ERR_NOMEM;
 		if (e == FP_P_OK) {
 			e = send_frame(c->fd, nvl);
 		} else {
@@ -1305,8 +1314,9 @@ static int typed_render(typed_ctx_t* c) {
 			render_log(&ev);
 			break;
 		case FP_EV_OP_TABLE: {
-			// The daemon sends the cells; this side draws them as it draws its own table, so
-			// a plan reads the same whichever side worked it out.
+			// The daemon sends the cells; this side draws them as
+			// it draws its own table, so a plan reads the same
+			// whichever side worked it out.
 			const size_t nc = ev.u.table.ncols,
 				     nr = ev.u.table.nrows;
 			const char* const** rows =
@@ -1324,19 +1334,22 @@ static int typed_render(typed_ctx_t* c) {
 			break;
 		}
 		case FP_EV_OP_PROGRESS: {
-			// A bar is for a person at a terminal; into a pipe or file it is one line per
-			// update, and the log records already say what finished.
+			// A bar is for a person at a terminal; into a pipe or
+			// file it is one line per update, and the log records
+			// already say what finished.
 			uint64_t total = ev.u.progress.total;
 			uint64_t cur = ev.u.progress.current;
 			fp_bar_t* b;
 
 			if (total == 0 || !fp_is_tty()) break;
-			b = typed_bar_for(&bars,
-					  ev.u.progress.stage ? ev.u.progress.stage : "",
-					  total);
+			b = typed_bar_for(
+				&bars,
+				ev.u.progress.stage ? ev.u.progress.stage : "",
+				total);
 			if (b == NULL) break;
 			fp_bar_update(b, cur);
-			// The worker's final 100% is followed by its result line.
+			// The worker's final 100% is followed by its result
+			// line.
 			if (cur >= total) typed_bar_drop(&bars, b);
 			break;
 		}
@@ -1423,8 +1436,8 @@ int client_try_typed(int argc, char* argv[]) {
 				snprintf(probe, sizeof(probe), "%s/app/%s",
 					 ustore, c.req.ops[0]);
 				if (access(probe, F_OK) == 0)
-					snprintf(c.store, sizeof(c.store),
-						 "%s", ustore);
+					snprintf(c.store, sizeof(c.store), "%s",
+						 ustore);
 			}
 		}
 		c.launch_via_root = true;
@@ -1441,9 +1454,8 @@ int client_try_typed(int argc, char* argv[]) {
 		cli_req_cmd(&c.req) == CMD_INSTALL && c.req.from == NULL;
 	c.plan_remove = cli_req_cmd(&c.req) == CMD_UNINSTALL;
 	appstream = cli_req_cmd(&c.req) == CMD_UPDATE && c.req.appstream;
-	c.plan_upgrade = !appstream &&
-			 (cli_req_cmd(&c.req) == CMD_UPDATE ||
-			  cli_req_cmd(&c.req) == CMD_UPGRADE);
+	c.plan_upgrade = !appstream && (cli_req_cmd(&c.req) == CMD_UPDATE ||
+					cli_req_cmd(&c.req) == CMD_UPGRADE);
 	if (appstream) {
 		memset(&c.typed, 0, sizeof(c.typed));
 		c.typed.type = FP_REQ_APPSTREAM;
@@ -1466,13 +1478,14 @@ int client_try_typed(int argc, char* argv[]) {
 		rc = 1;
 		goto out;
 	} else if (c.store[0] != '\0' && c.launch_via_root) {
-		// Only the launch kinds may name the user installation; every other
-		// request acts on the store its daemon already serves.
+		// Only the launch kinds may name the user installation; every
+		// other request acts on the store its daemon already serves.
 		c.typed.user_store = true;
 	}
 
-	// A run may carry descriptors the caller wants inherited. The list is decided
-	// here, where the caller's table is; the descriptors ride on the RUN frame.
+	// A run may carry descriptors the caller wants inherited. The list is
+	// decided here, where the caller's table is; the descriptors ride on
+	// the RUN frame.
 	if (c.typed.type == FP_REQ_RUN) {
 		if (forward_targets(c.fwd, &c.nfwd, c.fwlist,
 				    sizeof(c.fwlist)) != 0) {

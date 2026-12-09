@@ -14,7 +14,6 @@
 #define FPKG_MODULE "store"
 #include "fpkglog.h"
 
-
 bool flatpkg_client_name_ok(const char* name) {
 	if (name == NULL || *name == '\0') return false;
 	size_t n = strlen(name);
@@ -510,7 +509,8 @@ int store_resolve(const char* app_id, sandbox_t* sb_out,
 
 	FILE* pf = fopen(pointer_path, "r");
 	if (!pf) {
-		if (resolve_runtime_run(id, arch, branch, sb_out, meta_out) == 0)
+		if (resolve_runtime_run(id, arch, branch, sb_out, meta_out) ==
+		    0)
 			return 0;
 		fpkg_errorf("unknown app or runtime '%s' (try: flatpkg list, "
 			    "or flatpkg install %s)",
@@ -552,7 +552,8 @@ int store_resolve(const char* app_id, sandbox_t* sb_out,
 		if (have_uid && caller != NULL && caller->uid != 0 &&
 		    (uid_t)pointer_uid != caller->uid) {
 			fpkg_errorf("'%s' was imported by another user, so "
-				    "only they can run it", id);
+				    "only they can run it",
+				    id);
 			return -1;
 		}
 	}
@@ -562,8 +563,9 @@ int store_resolve(const char* app_id, sandbox_t* sb_out,
 		return -1;
 	}
 
-	// An imported entry points into the caller's tree. The import checked the types;
-	// check again here, because that tree can change after the import and is mounted as root.
+	// An imported entry points into the caller's tree. The import checked
+	// the types; check again here, because that tree can change after the
+	// import and is mounted as root.
 	struct stat st;
 	if (lstat(app_files, &st) != 0 || !S_ISDIR(st.st_mode) ||
 	    lstat(runtime_files, &st) != 0 || !S_ISDIR(st.st_mode) ||
@@ -582,8 +584,8 @@ int store_resolve(const char* app_id, sandbox_t* sb_out,
 	return 0;
 }
 
-// Store-facing world API: thin wrappers, so the worldfile has one parser and one
-// save path. Missing is empty; existing but unreadable is an error.
+// Store-facing world API: thin wrappers, so the worldfile has one parser and
+// one save path. Missing is empty; existing but unreadable is an error.
 
 int world_has(const char* id) {
 	assert(id != NULL);

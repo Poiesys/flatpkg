@@ -91,8 +91,9 @@ static int report_world(const flatpkg_dep_array_t* world, unsigned flags) {
 	}
 	if (changeset_has_work(&cs)) {
 		changeset_show_full(&cs, NULL);
-		fpkg_infof("nothing was changed; install --reinstall or upgrade "
-			   "the refs above when you are ready");
+		fpkg_infof(
+			"nothing was changed; install --reinstall or upgrade "
+			"the refs above when you are ready");
 	}
 	changeset_free(&cs);
 	return 0;

@@ -16,7 +16,6 @@
 #define FPKG_MODULE "store"
 #include "fpkglog.h"
 
-
 int store_import(const char* src_root, char*** imported_out, size_t* n_out) {
 	assert(src_root != NULL);
 	assert(imported_out != NULL);
@@ -62,12 +61,14 @@ int store_import(const char* src_root, char*** imported_out, size_t* n_out) {
 		snprintf(meta_path, sizeof(meta_path), "%s/metadata", active);
 		snprintf(files_path, sizeof(files_path), "%s/files", active);
 
-		// The tree is the caller's and these paths are mounted as root later: only a
-		// regular file and a directory, no symlink and no FIFO that would hold the worker.
+		// The tree is the caller's and these paths are mounted as root
+		// later: only a regular file and a directory, no symlink and no
+		// FIFO that would hold the worker.
 		struct stat st;
 		if (lstat(meta_path, &st) != 0 || !S_ISREG(st.st_mode)) {
-			fpkg_warnf("skipping '%s': metadata is not a regular file",
-				   ent->d_name);
+			fpkg_warnf(
+				"skipping '%s': metadata is not a regular file",
+				ent->d_name);
 			continue;
 		}
 		if (lstat(files_path, &st) != 0 || !S_ISDIR(st.st_mode)) {
@@ -87,13 +88,12 @@ int store_import(const char* src_root, char*** imported_out, size_t* n_out) {
 		sscanf(meta.runtime_ref ? meta.runtime_ref : "",
 		       "%255[^/]/%63[^/]/%63s", runtime_id, runtime_arch,
 		       runtime_branch);
-		// The runtime ref comes out of the caller's metadata and is about to
-		// become a path root stats and mounts: each component is one or the
-		// runtime is treated as not named.
-		if (runtime_id[0] &&
-		    (!fpkg_component_ok(runtime_id) ||
-		     !fpkg_component_ok(runtime_arch) ||
-		     !fpkg_component_ok(runtime_branch))) {
+		// The runtime ref comes out of the caller's metadata and is
+		// about to become a path root stats and mounts: each component
+		// is one or the runtime is treated as not named.
+		if (runtime_id[0] && (!fpkg_component_ok(runtime_id) ||
+				      !fpkg_component_ok(runtime_arch) ||
+				      !fpkg_component_ok(runtime_branch))) {
 			fpkg_warnf("%s: invalid runtime '%s', ignored",
 				   ent->d_name, meta.runtime_ref);
 			runtime_id[0] = '\0';
@@ -284,9 +284,8 @@ int store_remove_tree(const char* path, const char* label,
 		if (e->fts_info != FTS_D) total++;
 	fts_close(ft);
 
-	ft = fts_open(paths,
-		     FTS_PHYSICAL | FTS_NOSTAT | FTS_XDEV | FTS_NOCHDIR,
-		     NULL);
+	ft = fts_open(paths, FTS_PHYSICAL | FTS_NOSTAT | FTS_XDEV | FTS_NOCHDIR,
+		      NULL);
 	if (!ft) {
 		if (errno == ENOENT) return 0;
 		fpkg_warnf("cannot open %s: %s", path, strerror(errno));
@@ -547,8 +546,8 @@ static int export_walk(const char* store, const char* app_id,
 			if (export_mkdir(store, dst, app_id, child_rel) != 0)
 				rc = -1;
 			else if (export_walk(store, app_id, export_dir,
-					     child_rel, arch, branch,
-					     abs_base, depth + 1) != 0)
+					     child_rel, arch, branch, abs_base,
+					     depth + 1) != 0)
 				rc = -1;
 			continue;
 		}
@@ -597,9 +596,11 @@ static int prune_dangling(const char* dir) {
 			prune_dangling(path);
 			continue;
 		}
-		// A symlink whose target no longer resolves: drop the link, not the
-		// path it names, and keep both operations on the open directory.
-		if (S_ISLNK(st.st_mode) && fstatat(dfd, de->d_name, &st, 0) != 0)
+		// A symlink whose target no longer resolves: drop the link, not
+		// the path it names, and keep both operations on the open
+		// directory.
+		if (S_ISLNK(st.st_mode) &&
+		    fstatat(dfd, de->d_name, &st, 0) != 0)
 			(void)unlinkat(dfd, de->d_name, 0);
 	}
 	closedir(d);
@@ -700,7 +701,8 @@ int cmd_exports(void) {
 }
 
 // Change or reset the SYSTEM override <store>/overrides/<id>. overrides_path()
-// checks the app id, and the caller's text is re-serialised to keys the parser knows.
+// checks the app id, and the caller's text is re-serialised to keys the parser
+// knows.
 int cmd_override_system(const char* app_id, unsigned flags,
 			const char* changes) {
 	const char* id = (app_id != NULL && *app_id != '\0') ? app_id : NULL;

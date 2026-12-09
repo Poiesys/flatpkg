@@ -125,7 +125,8 @@ static int read_events(int fd, int timeout_ms, int require_finished) {
 			break;
 		case FP_EV_INSTANCE_STARTED:
 			printf("event=instance-started app=%s\n",
-			       ev.u.instance.app_id ? ev.u.instance.app_id : "?");
+			       ev.u.instance.app_id ? ev.u.instance.app_id
+						    : "?");
 			break;
 		case FP_EV_CLIENT_STATE:
 			printf("event=client-state name=%s data=%s\n",
@@ -136,7 +137,8 @@ static int read_events(int fd, int timeout_ms, int require_finished) {
 			break;
 		case FP_EV_INSTANCE_EXITED:
 			printf("event=instance-exited app=%s\n",
-			       ev.u.instance.app_id ? ev.u.instance.app_id : "?");
+			       ev.u.instance.app_id ? ev.u.instance.app_id
+						    : "?");
 			break;
 		case FP_EV_OP_FINISHED:
 			printf("event=finished status=%u\n",
@@ -201,7 +203,8 @@ int main(int argc, char** argv) {
 		return read_events(fd, 30000, 1) == 0 ? 0 : 1;
 	}
 	if ((strcmp(mode, "state-write") == 0 ||
-	     strcmp(mode, "state-read") == 0) && argc < 4)
+	     strcmp(mode, "state-read") == 0) &&
+	    argc < 4)
 		return 2;
 	if (strcmp(mode, "state-write") == 0 ||
 	    strcmp(mode, "state-read") == 0) {
@@ -211,8 +214,7 @@ int main(int argc, char** argv) {
 		d.type = FP_REQ_CLIENT_DECLARE;
 		d.u.client_declare.names = names;
 		d.u.client_declare.nnames = 1;
-		if (send_req(fd, 9, &d) != 0 ||
-		    read_ack(fd, NULL) != 0)
+		if (send_req(fd, 9, &d) != 0 || read_ack(fd, NULL) != 0)
 			return 1;
 	}
 	if (strcmp(mode, "state-write") == 0) {
@@ -221,7 +223,8 @@ int main(int argc, char** argv) {
 		r.u.client_state.flags = FP_CLIENT_STATE_WRITE;
 		r.u.client_state.name = argv[3];
 		r.u.client_state.data = argv[4];
-		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0) return 1;
+		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0)
+			return 1;
 		printf("state=ok\n");
 		return 0;
 	}
@@ -267,7 +270,8 @@ int main(int argc, char** argv) {
 		if (argc < 4) return 2;
 		r.type = FP_REQ_SUBSCRIBE;
 		r.u.sub.topic = argv[3];
-		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0) return 1;
+		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0)
+			return 1;
 		printf("sub=ok\n");
 		fflush(stdout);
 		return read_events(fd, 10000, 0) == 0 ? 0 : 1;
@@ -276,7 +280,8 @@ int main(int argc, char** argv) {
 		if (argc < 4) return 2;
 		r.type = FP_REQ_SUBSCRIBE;
 		r.u.sub.topic = argv[3];
-		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0) return 1;
+		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0)
+			return 1;
 		printf("sub=ok\n");
 		fflush(stdout);
 		return read_events(fd, 60000, 1) == 0 ? 0 : 1;
@@ -285,7 +290,8 @@ int main(int argc, char** argv) {
 		if (argc < 4) return 2;
 		r.type = FP_REQ_SUBSCRIBE;
 		r.u.sub.topic = argv[3];
-		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0) return 1;
+		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0)
+			return 1;
 		printf("sub=ok\n");
 		return 0;
 	}
@@ -293,7 +299,8 @@ int main(int argc, char** argv) {
 		if (argc < 4) return 2;
 		r.type = FP_REQ_CANCEL;
 		r.u.cancel.op_id = strtoull(argv[3], NULL, 10);
-		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0) return 1;
+		if (send_req(fd, 3, &r) != 0 || read_ack(fd, NULL) != 0)
+			return 1;
 		printf("ack=ok\n");
 		return 0;
 	}

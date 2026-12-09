@@ -166,20 +166,19 @@ static int fp_metadata_parse_internal(const char* path, fp_metadata_t* out,
 		size_t len = strlen(line);
 
 		// A value longer than the buffer used to be read in two pieces,
-		// and the tail parsed as a fresh key=value pair.  The whole line
-		// is dropped, never the tail.
+		// and the tail parsed as a fresh key=value pair.  The whole
+		// line is dropped, never the tail.
 		if (len + 1 == sizeof(line) && line[len - 1] != '\n' &&
 		    !feof(fp)) {
 			int ch;
 
-			while ((ch = fgetc(fp)) != EOF && ch != '\n')
-				continue;
+			while ((ch = fgetc(fp)) != EOF && ch != '\n') continue;
 			fpkg_warnf("%s: a line longer than %zu bytes, ignored",
 				   path, sizeof(line) - 1);
 			continue;
 		}
-		// Metadata is whatever a remote published; a handful of megabytes
-		// is already far more than the format uses.
+		// Metadata is whatever a remote published; a handful of
+		// megabytes is already far more than the format uses.
 		total += len;
 		if (total > 16u << 20) {
 			fpkg_warnf("%s: larger than 16 MiB, the rest ignored",
@@ -193,8 +192,8 @@ static int fp_metadata_parse_internal(const char* path, fp_metadata_t* out,
 			char* end = strchr(l, ']');
 			if (!end) continue;
 			*end = '\0';
-			// A name that does not fit is not truncated into another
-			// group: the group is dropped instead.
+			// A name that does not fit is not truncated into
+			// another group: the group is dropped instead.
 			if (strlen(l + 1) >= sizeof(group)) {
 				fpkg_warnf("%s: group name longer than %zu "
 					   "bytes, ignored",
@@ -225,8 +224,7 @@ static int fp_metadata_parse_internal(const char* path, fp_metadata_t* out,
 					fpkg_warnf("%s: invalid app id '%s' in "
 						   "name=, ignored",
 						   path, val);
-			}
-			else if (strcmp(key, "version") == 0)
+			} else if (strcmp(key, "version") == 0)
 				set_str(&out->version, val);
 			else if (strcmp(key, "runtime") == 0)
 				set_str(&out->runtime_ref, val);
@@ -312,8 +310,9 @@ static int fp_metadata_parse_internal(const char* path, fp_metadata_t* out,
 			fp_ext_group_t* g;
 			if (strcmp(cur_ext, group) != 0) {
 				snprintf(cur_ext, sizeof(cur_ext), "%s", group);
-				// The id becomes a ref and a store path; a group
-				// whose id is not one component is dropped whole.
+				// The id becomes a ref and a store path; a
+				// group whose id is not one component is
+				// dropped whole.
 				ext_skip = !fpkg_component_ok(group + 10);
 				if (ext_skip) {
 					fpkg_warnf("%s: invalid extension id "

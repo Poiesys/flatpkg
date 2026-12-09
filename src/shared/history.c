@@ -43,8 +43,8 @@ int history_append(const char* action, const char* ref, const char* old_version,
 		return -1;
 	}
 	// The version strings come out of app metadata, and this is a
-	// tab-separated record: a tab or newline in one would forge a field or a
-	// whole line in `flatpkg history`.
+	// tab-separated record: a tab or newline in one would forge a field or
+	// a whole line in `flatpkg history`.
 	time_t now = time(NULL);
 	char oldv[256], newv[256];
 

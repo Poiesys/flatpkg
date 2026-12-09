@@ -810,9 +810,10 @@ int permissions_plan(const fp_metadata_t* meta, const char* home_dir,
 		plan->xdg_runtime_dir = xstrdup(fb);
 	}
 
-	// The per-app data dir is a root-side path: it is created and mounted, so
-	// the id it is built from has to be one component.  The parser refuses an
-	// invalid name=, and this is the second look at the same question.
+	// The per-app data dir is a root-side path: it is created and mounted,
+	// so the id it is built from has to be one component.  The parser
+	// refuses an invalid name=, and this is the second look at the same
+	// question.
 	if (meta->app_id != NULL && !fpkg_component_ok(meta->app_id)) {
 		fpkg_errorf(get_string("the app id is not a valid component; "
 				       "refusing to plan"));
@@ -885,7 +886,8 @@ int permissions_plan(const fp_metadata_t* meta, const char* home_dir,
 			warn_unknown_context_entry("sockets", s);
 	}
 
-	// features=: every accepted name sets a plan flag sandbox.c reads; `multiarch` is accepted and ignored.
+	// features=: every accepted name sets a plan flag sandbox.c reads;
+	// `multiarch` is accepted and ignored.
 	for (size_t i = 0; i < meta->features.count; i++) {
 		const char* f = meta->features.items[i];
 		if (strcmp(f, "devel") == 0) plan->devel = true;

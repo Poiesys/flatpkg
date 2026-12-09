@@ -259,8 +259,7 @@ int ostree_ref_id(const char* ref, char* out, size_t len) {
 	return 0;
 }
 // "<type>/<id>/<arch>/<branch>" (type = "app" or "runtime").
-void ref_full(const fpkg_ref_t* r, const char* type, char* out,
-		     size_t len) {
+void ref_full(const fpkg_ref_t* r, const char* type, char* out, size_t len) {
 	assert(r != NULL);
 	assert(type != NULL);
 	assert(out != NULL);
@@ -345,8 +344,8 @@ char** list_remotes(size_t* n_out) {
 			names = new_names;
 		}
 		{
-			// An allocation failure exits here rather than storing a
-			// NULL every caller would strcmp() and free().
+			// An allocation failure exits here rather than storing
+			// a NULL every caller would strcmp() and free().
 			size_t klen = (size_t)(end - (line + 9));
 			char* name = malloc(klen + 1);
 

@@ -18,37 +18,40 @@ static bool g_raw_active = false;
 // Modes an application can turn on and leave on: after the app exits, the
 // terminal must type and paste normally again.
 static const char g_term_reset[] =
-	"\033(B"				     // ASCII charset
-	"\033[?25h\033[?12h"			     // cursor on, blinking
-	"\033[0m"				     // default SGR
-	"\033[?2004l"				     // bracketed paste off
-	"\033[?9l"				     // X10 mouse off
-	"\033[?1000l\033[?1002l\033[?1003l"	     // mouse reporting off
+	"\033(B"				       // ASCII charset
+	"\033[?25h\033[?12h"			       // cursor on, blinking
+	"\033[0m"				       // default SGR
+	"\033[?2004l"				       // bracketed paste off
+	"\033[?9l"				       // X10 mouse off
+	"\033[?1000l\033[?1002l\033[?1003l"	       // mouse reporting off
 	"\033[?1005l\033[?1006l\033[?1015l\033[?1016l" // mouse encodings off
-	"\033[?1004l"				     // focus reporting off
-	"\033[<u\033[<u\033[<u\033[<u"		     // pop kitty keyboard modes
-	"\033[=0u"				     // ...and clear its flags
-	"\033[>4;0m"				     // modifyOtherKeys off
-	"\033[?1l\033>"				     // normal cursor keys/keypad
-	"\033[?66l"				     // numeric keypad off
-	"\033[?8h\033[?7h"			     // autorepeat and autowrap on
-	"\033[?5l"				     // reverse video off
-	"\033[?2026l\033[?2048l"		     // sync output, in-band resize off
-	"\033[4l";				     // insert mode off
+	"\033[?1004l"				       // focus reporting off
+	"\033[<u\033[<u\033[<u\033[<u" // pop kitty keyboard modes
+	"\033[=0u"		       // ...and clear its flags
+	"\033[>4;0m"		       // modifyOtherKeys off
+	"\033[?1l\033>"		       // normal cursor keys/keypad
+	"\033[?66l"		       // numeric keypad off
+	"\033[?8h\033[?7h"	       // autorepeat and autowrap on
+	"\033[?5l"		       // reverse video off
+	"\033[?2026l\033[?2048l"       // sync output, in-band resize off
+	"\033[4l";		       // insert mode off
 
 static void reset_terminal(void) {
 	int fd = -1;
 	if (isatty(STDERR_FILENO)) fd = STDERR_FILENO;
-	else if (isatty(STDOUT_FILENO)) fd = STDOUT_FILENO;
-	else if (isatty(STDIN_FILENO)) fd = STDIN_FILENO;
+	else if (isatty(STDOUT_FILENO))
+		fd = STDOUT_FILENO;
+	else if (isatty(STDIN_FILENO))
+		fd = STDIN_FILENO;
 	if (fd < 0) return;
 	(void)!write(fd, g_term_reset, sizeof(g_term_reset) - 1);
 }
 
 static void restore_term(void) {
 	if (g_raw_active) {
-		// TCSANOW, not TCSAFLUSH: the app's last log line may still be in
-		// the terminal's output queue, and TCSAFLUSH throws that away.
+		// TCSANOW, not TCSAFLUSH: the app's last log line may still be
+		// in the terminal's output queue, and TCSAFLUSH throws that
+		// away.
 		(void)tcsetattr(STDIN_FILENO, TCSANOW, &g_saved_term);
 		g_raw_active = false;
 	}
@@ -70,8 +73,8 @@ void client_enter_raw_stdin(void) {
 	// give it back the settings a terminal prompt needs.
 	g_saved_term.c_iflag |= ICRNL | IXON;
 	g_saved_term.c_iflag &= ~(INLCR | IGNCR | ISTRIP);
-	g_saved_term.c_lflag |= ICANON | ECHO | ECHOE | ECHOKE | ECHOCTL |
-				ISIG | IEXTEN;
+	g_saved_term.c_lflag |=
+		ICANON | ECHO | ECHOE | ECHOKE | ECHOCTL | ISIG | IEXTEN;
 	g_saved_term.c_oflag |= OPOST | ONLCR;
 	// The app reads raw bytes: ICRNL would turn the caller's Enter into LF
 	// (a TUI reads that as Ctrl-J) and IXON would eat Ctrl-Q.  Output is

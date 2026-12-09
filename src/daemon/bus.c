@@ -93,8 +93,7 @@ static snap_t* snap_new(const char* topic) {
 		}
 	// Evict the oldest snapshot rather than every topic's: one busy topic
 	// must not erase the history of all the others.
-	for (int k = 0; k < snaps[0].n; k++)
-		free(snaps[0].frame[k]);
+	for (int k = 0; k < snaps[0].n; k++) free(snaps[0].frame[k]);
 	memset(&snaps[0], 0, sizeof(snaps[0]));
 	snprintf(snaps[0].topic, sizeof(snaps[0].topic), "%s", topic);
 	return &snaps[0];
@@ -150,8 +149,7 @@ static peer_t* peer_for(int fd) {
 
 static int peer_subscribed(const peer_t* p, const char* topic) {
 	for (int i = 0; i < p->ntopics; i++)
-		if (p->topics[i][0] != '\0' &&
-		    strcmp(p->topics[i], topic) == 0)
+		if (p->topics[i][0] != '\0' && strcmp(p->topics[i], topic) == 0)
 			return 1;
 	return 0;
 }
@@ -231,8 +229,8 @@ static void route(const char* topic, const void* frame, size_t len,
 		if (p->fd == 0 || p->fd == from_fd) continue;
 		if (!peer_subscribed(p, topic)) continue;
 		if (per_user && p->uid != 0 && p->uid != publisher) continue;
-		if (send_msg(p->fd, true, BUS_FORWARD, frame, len, NULL,
-			     0) == 0) {
+		if (send_msg(p->fd, true, BUS_FORWARD, frame, len, NULL, 0) ==
+		    0) {
 			p->slow = 0;
 			continue;
 		}
@@ -285,8 +283,7 @@ void broker_handle(int fd) {
 	}
 	if ((size_t)n < sizeof(h)) return;
 	memcpy(&h, buf, sizeof(h));
-	if (h.len != (uint32_t)n - sizeof(h) || h.len > BUS_MAX_MSG)
-		return;
+	if (h.len != (uint32_t)n - sizeof(h) || h.len > BUS_MAX_MSG) return;
 	const char* payload = buf + sizeof(h);
 
 	switch (h.type) {
@@ -350,8 +347,9 @@ void broker_handle(int fd) {
 		topic[tlen] = '\0';
 		const char* frame = payload + 4 + tlen;
 		size_t flen = h.len - 4 - tlen;
-		// `op` is a live stream, not one operation: replaying whatever ran before would
-		// tell a new watcher nothing true about the operation it waits for.
+		// `op` is a live stream, not one operation: replaying whatever
+		// ran before would tell a new watcher nothing true about the
+		// operation it waits for.
 		if (strcmp(topic, "op") != 0)
 			snap_add(topic, frame, flen, p->uid);
 		route(topic, frame, flen, fd);
@@ -394,9 +392,10 @@ void broker_handle(int fd) {
 		for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++)
 			if (ops[i].op == op && ops[i].fd != -1 &&
 			    (p->uid == 0 || ops[i].uid == p->uid)) {
-				// Ask the worker down its own socket rather than
-				// signalling a pid recorded earlier: the pid may
-				// be reused, and the worker knows its own cancel.
+				// Ask the worker down its own socket rather
+				// than signalling a pid recorded earlier: the
+				// pid may be reused, and the worker knows its
+				// own cancel.
 				(void)send_msg(ops[i].fd, true, BUS_CANCELED,
 					       &op, sizeof(op), NULL, 0);
 				if (ops[i].pid > 0)
@@ -453,16 +452,14 @@ int bus_cancel(uint64_t op_id) { return send_op(BUS_CANCEL, op_id); }
 
 int bus_subscribe(const char* topic) {
 	if (worker_fd < 0 || topic == NULL) return -1;
-	return send_msg(worker_fd, false, BUS_SUBSCRIBE, topic,
-			strlen(topic), NULL,
-			0);
+	return send_msg(worker_fd, false, BUS_SUBSCRIBE, topic, strlen(topic),
+			NULL, 0);
 }
 
 int bus_unsubscribe(const char* topic) {
 	if (worker_fd < 0 || topic == NULL) return -1;
-	return send_msg(worker_fd, false, BUS_UNSUBSCRIBE, topic,
-			strlen(topic), NULL,
-			0);
+	return send_msg(worker_fd, false, BUS_UNSUBSCRIBE, topic, strlen(topic),
+			NULL, 0);
 }
 
 int bus_next(void* buf, size_t cap, size_t* len, uint32_t* type) {
@@ -508,8 +505,7 @@ int bus_emit_event(const char* topic, const fp_event_t* ev) {
 	void* blob;
 	int rc;
 
-	if (worker_fd < 0 || topic == NULL || !fp_topic_valid(topic))
-		return -1;
+	if (worker_fd < 0 || topic == NULL || !fp_topic_valid(topic)) return -1;
 	e = *ev;
 	e.topic = (char*)topic;
 	e.op_id = 0;

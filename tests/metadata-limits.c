@@ -15,7 +15,10 @@
 // parser's.
 const char* get_string(const char* msgid) { return msgid; }
 
-const char* cli_getenv(const char* name) { (void)name; return NULL; }
+const char* cli_getenv(const char* name) {
+	(void)name;
+	return NULL;
+}
 
 static int bad;
 
@@ -188,10 +191,9 @@ static void env_cap_case(void) {
 // An extension id becomes a ref and a deploy path, so a group whose id is
 // not one component is dropped whole; an ordinary dotted id still parses.
 static void bad_extension_case(void) {
-	static const char body[] =
-		"[Application]\nname=Demo\ncommand=demo\n"
-		"[Extension ../pwn]\nversion=1\n"
-		"[Extension org.example.Ok]\nversion=2\n";
+	static const char body[] = "[Application]\nname=Demo\ncommand=demo\n"
+				   "[Extension ../pwn]\nversion=1\n"
+				   "[Extension org.example.Ok]\nversion=2\n";
 	int id = write_temp(body, sizeof(body) - 1);
 	fp_metadata_t m;
 

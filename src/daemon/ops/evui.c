@@ -58,7 +58,8 @@ void fp_vlogf(const char* scope, const char* desc, int level, const char* fmt,
 		return;
 	}
 	if (g_prefix[0] != '\0' && scope != NULL)
-		snprintf(line, sizeof(line), "%s: %s: %s", g_prefix, scope, msg);
+		snprintf(line, sizeof(line), "%s: %s: %s", g_prefix, scope,
+			 msg);
 	else if (scope != NULL)
 		snprintf(line, sizeof(line), "%s: %s", scope, msg);
 	else
@@ -126,9 +127,7 @@ void fp_set_prefix(const char* prefix) {
 
 bool fp_get_verbose(void) { return false; }
 bool fp_is_tty(void) { return false; }
-bool fp_fd_is_tty(int fd) {
-	return false;
-}
+bool fp_fd_is_tty(int fd) { return false; }
 size_t fp_term_cols(void) { return 80; }
 // The daemon has no terminal: the callers share these entry points with the
 // CLI's renderer, and this side has nothing to redraw.
@@ -163,9 +162,7 @@ void fp_err_raw(const char* s, size_t n) {
 }
 
 bool fp_bar_can_pin(void) { return false; }
-bool fp_bar_pinned(const fp_bar_t* b) {
-	return false;
-}
+bool fp_bar_pinned(const fp_bar_t* b) { return false; }
 void fp_bar_dismiss(fp_bar_t* b) {
 	if (b == NULL || b->finished) return;
 	b->finished = 1;
@@ -210,9 +207,10 @@ void fp_bar_finishf(fp_bar_t* b, int success, const char* fmt, ...) {
 	vsnprintf(msg, sizeof(msg), fmt, ap);
 	va_end(ap);
 	b->finished = 1;
-	// The caller's bar is mirrored from progress events, so without this last
-	// one it stops wherever the tool happened to be when the work ended; the
-	// result line says the work is over, not that the bar got there.
+	// The caller's bar is mirrored from progress events, so without this
+	// last one it stops wherever the tool happened to be when the work
+	// ended; the result line says the work is over, not that the bar got
+	// there.
 	if (success && b->total > 0)
 		(void)fp_record_progress(b->label, b->total, b->total);
 	emit_line(b->scope[0] ? b->scope : "daemon", b->desc,
@@ -272,9 +270,7 @@ void fp_print_table(const char* const* headers, size_t ncols,
 
 // No terminal here: a prompt returns its own default, a menu nothing.
 
-bool fp_prompt_confirm_default(const char* question, bool dflt) {
-	return dflt;
-}
+bool fp_prompt_confirm_default(const char* question, bool dflt) { return dflt; }
 
 fp_confirm_choice_t fp_prompt_confirm_choice(const char* question, bool dflt,
 					     void (*on_info)(void* ctx),

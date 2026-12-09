@@ -31,7 +31,8 @@ int main(int argc, char** argv) {
 	} cases[] = {
 		{"root", true, "a root-owned regular file is the store's"},
 		{"user", false, "a caller-owned file is not the store's"},
-		{"writable", false, "a root file anybody may write is not trusted"},
+		{"writable", false,
+		 "a root file anybody may write is not trusted"},
 		{"dir", false, "a directory is not a program"},
 		{"link", false, "a symlink is not judged by its name"},
 		{"missing", false, "a missing file is not trusted"},

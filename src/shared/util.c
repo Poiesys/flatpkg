@@ -33,7 +33,8 @@ char* xstrdup(const char* s) {
 bool fpkg_component_ok(const char* s) {
 	if (s == NULL || *s == '\0' || *s == '.' || *s == '-') return false;
 	for (const char* c = s; *c; c++) {
-		bool ok = (*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'z') ||
+		bool ok = (*c >= '0' && *c <= '9') ||
+			  (*c >= 'a' && *c <= 'z') ||
 			  (*c >= 'A' && *c <= 'Z') || *c == '.' || *c == '_' ||
 			  *c == '-';
 		if (!ok) return false;
@@ -143,8 +144,7 @@ void fpkg_text_clean(char* s) {
 	for (char* p = s; *p != '\0'; p++) {
 		unsigned char c = (unsigned char)*p;
 
-		if ((c < 0x20 && c != '\n' && c != '\t') || c == 0x7f)
-			*p = '?';
+		if ((c < 0x20 && c != '\n' && c != '\t') || c == 0x7f) *p = '?';
 	}
 }
 
@@ -225,8 +225,8 @@ bool fpkg_buf_append(char* buf, size_t len, size_t* off, const char* fmt, ...) {
 	va_start(ap, fmt);
 	n = vsnprintf(buf + *off, len - *off, fmt, ap);
 	va_end(ap);
-	// A negative or truncated result means the line does not fit whole, and a
-	// half line in a `key=value` stream is worse than a refusal.
+	// A negative or truncated result means the line does not fit whole, and
+	// a half line in a `key=value` stream is worse than a refusal.
 	if (n < 0 || (size_t)n >= len - *off) return false;
 	*off += (size_t)n;
 	return true;
@@ -387,9 +387,9 @@ int run_program(char* const argv[], int in_fd, int out_fd, int err_fd) {
 		}
 		if (out_fd >= 0) {
 			(void)dup2(out_fd, STDOUT_FILENO);
-			// out_fd and err_fd are the same /dev/null in callers that
-			// silence both; closing it here would leave stderr on the
-			// caller's terminal.
+			// out_fd and err_fd are the same /dev/null in callers
+			// that silence both; closing it here would leave stderr
+			// on the caller's terminal.
 			if (out_fd != STDOUT_FILENO && out_fd != err_fd)
 				close(out_fd);
 		}

@@ -59,13 +59,12 @@ static void uninstall_deploy(const char* deploy_type, const char* ref_kind,
 		char label[288], done[288];
 		// The branch is part of the stage name: two branches of one
 		// extension are two removals and must get two bars.
-		const char* br = r.branch != NULL && *r.branch != '\0'
-					 ? r.branch
-					 : "";
+		const char* br =
+			r.branch != NULL && *r.branch != '\0' ? r.branch : "";
 		snprintf(label, sizeof(label), "uninstalling %s %s%s%s",
 			 deploy_type, id, br[0] != '\0' ? ":" : "", br);
-		snprintf(done, sizeof(done), "uninstalled %s %s%s%s", deploy_type,
-			 id, br[0] != '\0' ? ":" : "", br);
+		snprintf(done, sizeof(done), "uninstalled %s %s%s%s",
+			 deploy_type, id, br[0] != '\0' ? ":" : "", br);
 		if (store_remove_tree(path, label, done) != 0)
 			fpkg_warnf("remove %s: %s", path, strerror(errno));
 	}
@@ -101,9 +100,9 @@ static void uninstall_deploy(const char* deploy_type, const char* ref_kind,
 				}
 			}
 			for (size_t i = 0; i < npre; i++) {
-				char* argv[] = {"ostree",   "refs",
-						"--delete", repo_arg, "--",
-						prefixes[i], NULL};
+				char* argv[] = {"ostree", "refs", "--delete",
+						repo_arg, "--",	  prefixes[i],
+						NULL};
 				tool_res_t res;
 				if (ostree_run(argv, &res) == 0 && res.rc != 0)
 					log_tool_stderr(&res);
@@ -141,8 +140,8 @@ static void sweep_deploy_refs(void) {
 			continue;
 		}
 		fpkg_infof("dropping stale deploy ref %s", ref);
-		char* del_argv[] = {"ostree", "refs",	"--delete",
-				    repo_arg, "--",	ref, NULL};
+		char* del_argv[] = {"ostree", "refs", "--delete", repo_arg,
+				    "--",     ref,    NULL};
 		tool_res_t dres;
 		if (ostree_run(del_argv, &dres) == 0 && dres.rc != 0)
 			log_tool_stderr(&dres);
@@ -206,8 +205,9 @@ int remove_deploy_ref(const char* ref) {
 
 	const char* type = NULL;
 	if (uninstall_target_type(r.id, &type) != 0) {
-		// Removing a deploy takes every branch of it with it, so a later row
-		// of the same plan can find it gone: that is not news.
+		// Removing a deploy takes every branch of it with it, so a
+		// later row of the same plan can find it gone: that is not
+		// news.
 		fpkg_debugf("%s is already gone", ref);
 		ref_free(&r);
 		return 0;
@@ -260,8 +260,7 @@ int remove_deploy_ref(const char* ref) {
 }
 
 void write_deploy_data(const char* branch_dir, const char* commit,
-			      const char* origin, char** subpaths,
-			      size_t nsubpaths) {
+		       const char* origin, char** subpaths, size_t nsubpaths) {
 	char path[PATH_MAX], meta_path[PATH_MAX];
 	const char* empty[] = {NULL};
 	GVariantBuilder meta;

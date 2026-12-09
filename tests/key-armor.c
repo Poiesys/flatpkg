@@ -19,8 +19,8 @@ static void check(const char* what, int ok) {
 }
 
 static char* b64(const unsigned char* in, size_t n) {
-	static const char a[] =
-		"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	static const char a[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrst"
+				"uvwxyz0123456789+/";
 	size_t o = 0;
 	char* out = malloc(((n + 2) / 3) * 4 + 1);
 
@@ -63,17 +63,18 @@ int main(void) {
 	// flathub's shape: base64 of the binary packets.  Those do need the
 	// armor, and the CRC line is part of it.
 	static const unsigned char packets[] = {0x99, 0x02, 0x0d, 0x04, 0x59,
-						 0x43, 0xda, 0xc0, 0x01, 0x10};
+						0x43, 0xda, 0xc0, 0x01, 0x10};
 	v = b64(packets, sizeof(packets));
 	got = armor_gpg_key(v);
 	check("the binary key is armored", got != NULL);
 	if (got != NULL) {
 		check("the armor header is there",
-		      strncmp(got, "-----BEGIN PGP PUBLIC KEY BLOCK-----", 36) ==
-			      0);
+		      strncmp(got, "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+			      36) == 0);
 		check("the armor has a CRC line", strstr(got, "\n=") != NULL);
 		check("the armor is closed",
-		      strstr(got, "-----END PGP PUBLIC KEY BLOCK-----") != NULL);
+		      strstr(got, "-----END PGP PUBLIC KEY BLOCK-----") !=
+			      NULL);
 		check("the packets are not the answer",
 		      strstr(got, armored) == NULL);
 	}
@@ -87,7 +88,8 @@ int main(void) {
 	free(got);
 
 	if (failures == 0)
-		printf("PASS: a decoded armor stays an armor, and binary packets "
+		printf("PASS: a decoded armor stays an armor, and binary "
+		       "packets "
 		       "are armored\n");
 	return failures == 0 ? 0 : 1;
 }

@@ -35,7 +35,8 @@ static const char* proxy_candidates[] = {
 static bool proxy_trusted(const char* path) {
 	struct stat st;
 
-	if (path == NULL || path[0] != '/' || stat(path, &st) != 0) return false;
+	if (path == NULL || path[0] != '/' || stat(path, &st) != 0)
+		return false;
 	return S_ISREG(st.st_mode) && st.st_uid == 0 &&
 	       (st.st_mode & (S_IWGRP | S_IWOTH)) == 0;
 }

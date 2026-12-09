@@ -25,7 +25,6 @@
 #define FPKG_MODULE "dbus"
 #include "fpkglog.h"
 
-
 static bool unix_socket_live(const char* path) {
 	assert(path != NULL);
 	struct sockaddr_un sa;
@@ -115,8 +114,8 @@ char* dbus_host_system_address(void) {
 
 		// The system bus is root's; never proxy a socket someone else
 		// named.
-		if (path != NULL && stat(path, &st) == 0 && S_ISSOCK(st.st_mode) &&
-		    st.st_uid == 0)
+		if (path != NULL && stat(path, &st) == 0 &&
+		    S_ISSOCK(st.st_mode) && st.st_uid == 0)
 			return xasprintf("unix:path=%s", path);
 		free(path);
 	}
@@ -197,13 +196,14 @@ static void add_bus_filter_args(argvec_t* av, const char* app_id,
 		const char* pol = eq + 1;
 
 		if (strcmp(pol, "none") == 0) continue;
-		// Asking for the name would put it in the proxy's argv, which is
-		// the thing that grants it.  A plan from anywhere else still
+		// Asking for the name would put it in the proxy's argv, which
+		// is the thing that grants it.  A plan from anywhere else still
 		// cannot smuggle one in.
 		if ((strcmp(pol, "talk") == 0 || strcmp(pol, "own") == 0) &&
 		    permissions_bus_name_refused(name)) {
-			fpkg_errorf("refusing %s on flatpkg's own bus name '%s'",
-				    pol, name);
+			fpkg_errorf(
+				"refusing %s on flatpkg's own bus name '%s'",
+				pol, name);
 			continue;
 		}
 		if (strcmp(pol, "see") == 0 || strcmp(pol, "talk") == 0 ||
@@ -233,8 +233,9 @@ static void bus_addrs_free(bus_addrs_t* a) {
 	memset(a, 0, sizeof(*a));
 }
 
-// Addresses to proxy: session unless the grant is unrestricted, system only on a
-// policy, and accessibility from the environment, runtime dir, or org.a11y.Bus.
+// Addresses to proxy: session unless the grant is unrestricted, system only on
+// a policy, and accessibility from the environment, runtime dir, or
+// org.a11y.Bus.
 static int bus_addrs_resolve(bus_addrs_t* a, const sandbox_plan_t* plan) {
 	a->session = dbus_host_session_address(plan);
 	if (!a->session) {
@@ -246,8 +247,9 @@ static int bus_addrs_resolve(bus_addrs_t* a, const sandbox_plan_t* plan) {
 			"grant could not be honoured",
 			(unsigned)plan->uid);
 	} else if (plan->sock_session_bus) {
-		// Unrestricted grant: FreeBSD cannot mount a socket inode and the bus may live
-		// outside XDG_RUNTIME_DIR, so serve it through the proxy unfiltered.
+		// Unrestricted grant: FreeBSD cannot mount a socket inode and
+		// the bus may live outside XDG_RUNTIME_DIR, so serve it through
+		// the proxy unfiltered.
 		a->session_raw = true;
 	}
 	if (!plan->sock_system_bus && plan->system_bus_policy.count > 0) {
@@ -259,12 +261,13 @@ static int bus_addrs_resolve(bus_addrs_t* a, const sandbox_plan_t* plan) {
 	{
 		const char* a11y = cli_getenv("AT_SPI_BUS_ADDRESS");
 
-		// Same rule as the session bus: one unix:path entry, and only the
-		// caller's own socket.
+		// Same rule as the session bus: one unix:path entry, and only
+		// the caller's own socket.
 		if (a11y != NULL && *a11y != '\0') {
 			char* path = address_unix_path(a11y);
 
-			if (path != NULL && path_is_user_socket(path, plan->uid))
+			if (path != NULL &&
+			    path_is_user_socket(path, plan->uid))
 				a->a11y = xasprintf("unix:path=%s", path);
 			free(path);
 		}
@@ -381,7 +384,7 @@ static void fill_proxy_argv(argvec_t* av, sandbox_t* sb,
 					    &plan->session_bus_policy);
 			av_push(av, "--call=org.freedesktop.portal.*=*");
 			av_push(av, "--broadcast=org.freedesktop.portal.*=@/"
-				     "org/freedesktop/portal/*");
+				    "org/freedesktop/portal/*");
 		}
 	}
 	if (a->system) {
@@ -512,8 +515,9 @@ int dbus_start_proxies(sandbox_t* sb, const sandbox_plan_t* plan) {
 			    setgid(plan->gid) != 0 || setuid(plan->uid) != 0)
 				_exit(1);
 			int rc = mkdir_p(proxy_dir, 0755);
-			// _exit does not run the parent's cleanup; release what this
-			// child will not use so a leak check does not blame it.
+			// _exit does not run the parent's cleanup; release what
+			// this child will not use so a leak check does not
+			// blame it.
 			free(a.session);
 			free(a.system);
 			free(a.a11y);
@@ -537,8 +541,9 @@ int dbus_start_proxies(sandbox_t* sb, const sandbox_plan_t* plan) {
 			fpkg_errorf("mkdir %s: %s", path, strerror(errno));
 			goto fail;
 		}
-		// Unmount a stale bind from an aborted run. No shell: the path comes from the
-		// caller's XDG_RUNTIME_DIR, so it goes over as its own argv entry.
+		// Unmount a stale bind from an aborted run. No shell: the path
+		// comes from the caller's XDG_RUNTIME_DIR, so it goes over as
+		// its own argv entry.
 		if (sb_is_mounted(sb, path)) {
 			char* av[] = {"/sbin/umount", "-f", path, NULL};
 			(void)run_program(av, -1, -1, -1);

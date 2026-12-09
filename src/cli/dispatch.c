@@ -23,8 +23,8 @@ static fp_logger_t log = {.scope = "run", .desc = ""};
 // A property/value table: `info`'s permission section is keyed pairs.
 enum { KV_COLS = 2, KV_ROWS_MAX = 64 };
 
-static void kv_row(const char*** rows, const char* (*cells)[KV_COLS],
-		   size_t* m, const char* key, const char* val) {
+static void kv_row(const char*** rows, const char* (*cells)[KV_COLS], size_t* m,
+		   const char* key, const char* val) {
 	assert(rows != NULL);
 	assert(cells != NULL);
 	assert(m != NULL);
@@ -42,7 +42,8 @@ static void deploy_parts(const char* files_dir, char* deploy, size_t dlen,
 			 char* commit, size_t clen) {
 	assert(files_dir != NULL);
 	char buf[PATH_MAX];
-	// files_dir may be the `active` symlink: the parts are the real deploy's.
+	// files_dir may be the `active` symlink: the parts are the real
+	// deploy's.
 	if (realpath(files_dir, buf) == NULL)
 		snprintf(buf, sizeof(buf), "%s", files_dir);
 	size_t n = strlen(buf);
@@ -108,8 +109,8 @@ int cmd_info(const cli_req_t* r) {
 		       r->show_location || r->show_metadata ||
 		       r->show_permissions;
 	if (machine) {
-		// flatpak puts the selected values on one line, then the metadata
-		// and the permissions as their own text.
+		// flatpak puts the selected values on one line, then the
+		// metadata and the permissions as their own text.
 		char line[4096];
 		size_t off = 0;
 		bool first = true;
@@ -117,7 +118,8 @@ int cmd_info(const cli_req_t* r) {
 		size_t nv = 0;
 
 		if (r->show_ref) values[nv++] = ref;
-		if (r->show_origin) values[nv++] = origin != NULL ? origin : "-";
+		if (r->show_origin)
+			values[nv++] = origin != NULL ? origin : "-";
 		if (r->show_commit) values[nv++] = commit;
 		if (r->show_location) values[nv++] = deploy;
 		if (r->show_runtime)
@@ -125,15 +127,15 @@ int cmd_info(const cli_req_t* r) {
 					       ? meta.runtime_ref
 					       : "-";
 		if (r->show_sdk)
-			values[nv++] = meta.sdk_ref != NULL ? meta.sdk_ref
-							    : "-";
+			values[nv++] =
+				meta.sdk_ref != NULL ? meta.sdk_ref : "-";
 		line[0] = '\0';
 		for (size_t i = 0; i < nv; i++) {
 			if (!fpkg_buf_append(line, sizeof(line), &off, "%s%s",
 					     first ? "" : " ", values[i])) {
-				// A value longer than the line: the machine form is
-				// one line by contract, so say so instead of cutting
-				// a field.
+				// A value longer than the line: the machine
+				// form is one line by contract, so say so
+				// instead of cutting a field.
 				fpkg_warnf("the selected fields do not fit one "
 					   "line");
 				break;
@@ -151,7 +153,8 @@ int cmd_info(const cli_req_t* r) {
 				char chunk[4096];
 				ssize_t got;
 
-				while ((got = read(fd, chunk, sizeof(chunk))) > 0)
+				while ((got = read(fd, chunk, sizeof(chunk))) >
+				       0)
 					fp_out_raw(chunk, (size_t)got);
 				close(fd);
 			}
@@ -172,10 +175,9 @@ int cmd_info(const cli_req_t* r) {
 		return 0;
 	}
 
-	static const char* labels[] = {"ID:",		"Ref:",	     "Arch:",
-				       "Branch:",	"Version:",  "Origin:",
-				       "Installation:", "Runtime:",  "Sdk:",
-				       "Commit:"};
+	static const char* labels[] = {
+		"ID:",	   "Ref:",	    "Arch:",	"Branch:", "Version:",
+		"Origin:", "Installation:", "Runtime:", "Sdk:",	   "Commit:"};
 	size_t width = 0;
 	for (size_t i = 0; i < sizeof(labels) / sizeof(labels[0]); i++) {
 		size_t l = strlen(labels[i]);
@@ -293,8 +295,8 @@ int cmd_list(void) {
 		store_list_all_free(entries, n);
 		return 0;
 	}
-	const char* headers[] = {"Kind", "Name", "ID", "Version", "Branch",
-				 "Remote"};
+	const char* headers[] = {"Kind",    "Name",   "ID",
+				 "Version", "Branch", "Remote"};
 	enum {
 		LIST_SOURCE_MAX = 128,
 		LIST_ROWS_MAX = 1024,
@@ -688,10 +690,9 @@ static int dispatch_local(const cli_req_t* r) {
 	case CMD_INFO:
 		return cmd_info(r);
 	case CMD_REMOTE_INFO:
-		return cmd_remote_info(op[0], op[1], r->arch, r->commit,
-				       r->app, r->runtime, r->show_ref,
-				       r->show_commit, r->show_metadata,
-				       r->show_parent);
+		return cmd_remote_info(op[0], op[1], r->arch, r->commit, r->app,
+				       r->runtime, r->show_ref, r->show_commit,
+				       r->show_metadata, r->show_parent);
 	case CMD_HISTORY:
 		return cmd_history();
 	case CMD_PS:
@@ -753,8 +754,9 @@ int cli_entry(int argc, char* argv[]) {
 		break;
 	}
 
-	// What needs no daemon is decided by the real parser: help, --version, a usage
-	// error and `complete commands`. The rest asks flatpkgd and fails rather than run in-process.
+	// What needs no daemon is decided by the real parser: help, --version,
+	// a usage error and `complete commands`. The rest asks flatpkgd and
+	// fails rather than run in-process.
 	{
 		client_ensure_app_data_dirs(argc, argv);
 		if (argc >= 2) {
@@ -774,8 +776,9 @@ int cli_entry(int argc, char* argv[]) {
 			}
 			if (local) free(logfmt_path);
 			if (!local) {
-				// The records are rendered here, so the caller's client opens the file; the
-				// daemon never opens a caller-named path.
+				// The records are rendered here, so the
+				// caller's client opens the file; the daemon
+				// never opens a caller-named path.
 				if (logfmt_path != NULL) {
 					int lfd = logfmt_open(logfmt_path);
 					if (lfd >= 0) fp_set_logfmt_fd(lfd);
@@ -786,8 +789,9 @@ int cli_entry(int argc, char* argv[]) {
 							   strerror(errno));
 					free(logfmt_path);
 				}
-				// The request is built here and there is no other path, so a refusal to build
-				// it is an error, not a retry.
+				// The request is built here and there is no
+				// other path, so a refusal to build it is an
+				// error, not a retry.
 				int trc = client_try_typed(argc, argv);
 				if (trc >= 0) return trc;
 				fpkg_errorf("this command cannot be sent to "

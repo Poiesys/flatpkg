@@ -21,8 +21,7 @@
 // Upstream advertises version 2.
 #define SYSHELPER_VERSION 2u
 
-static gboolean helper_run_mapped(const char* request,
-				  fpkg_helper_args_t* args,
+static gboolean helper_run_mapped(const char* request, fpkg_helper_args_t* args,
 				  GDBusMethodInvocation* invocation);
 
 static GDBusConnection* system_bus;
@@ -125,9 +124,8 @@ handle_deploy_appstream(GDBusConnection* connection, const gchar* sender,
 	const gchar *origin = NULL, *arch = NULL, *installation = NULL;
 	guint flags = 0;
 
-
-	// The array argument is the caller's repo path.  It is taken off the wire
-	// and dropped: no placeholder hands it to a command (see %p in
+	// The array argument is the caller's repo path.  It is taken off the
+	// wire and dropped: no placeholder hands it to a command (see %p in
 	// flatpkg.h), and root does not open a path a caller names.
 	g_variant_get(parameters, "(@ayu&s&s&s)", &path_v, &flags, &origin,
 		      &arch, &installation);
@@ -184,7 +182,6 @@ static void handle_deploy(GDBusConnection* connection, const gchar* sender,
 	const gchar *ref = NULL, *origin = NULL, *installation = NULL;
 	gchar **subpaths = NULL, **previous_ids = NULL;
 	guint flags = 0;
-
 
 	g_variant_get(parameters, "(@ayu&s&s^as^as&s)", &path_v, &flags, &ref,
 		      &origin, &subpaths, &previous_ids, &installation);
@@ -286,7 +283,6 @@ static void handle_uninstall(GDBusConnection* connection, const gchar* sender,
 	const gchar *ref = NULL, *installation = NULL;
 	guint flags = 0;
 
-
 	g_variant_get(parameters, "(u&s&s)", &flags, &ref, &installation);
 	if (!authorize(connection, sender, invocation, "Uninstall")) return;
 	if (*installation != '\0' && !g_str_equal(installation, "default")) {
@@ -303,8 +299,9 @@ static void handle_uninstall(GDBusConnection* connection, const gchar* sender,
 			"Unsupported flags enabled: 0x%x", flags);
 		return;
 	}
-	// The map is the contract: no entry means refused, not silently handled by a
-	// daemon fallback. That keeps behaviour with the client that configured it.
+	// The map is the contract: no entry means refused, not silently handled
+	// by a daemon fallback. That keeps behaviour with the client that
+	// configured it.
 	char** argv = NULL;
 	size_t argc = 0;
 	fpkg_helper_args_t hargs = {
@@ -371,7 +368,6 @@ static void handle_ensure_repo(GDBusConnection* connection, const gchar* sender,
 	const gchar* installation = NULL;
 	guint flags = 0;
 
-
 	g_variant_get(parameters, "(u&s)", &flags, &installation);
 	if (!helper_call_ok(connection, sender, invocation, "EnsureRepo",
 			    installation, flags,
@@ -384,7 +380,6 @@ static void handle_ensure_repo(GDBusConnection* connection, const gchar* sender,
 	};
 	if (!helper_run_mapped("ensure-repo", &hargs, invocation)) return;
 	g_dbus_method_invocation_return_value(invocation, NULL);
-
 }
 
 static void
@@ -394,7 +389,6 @@ handle_prune_local_repo(GDBusConnection* connection, const gchar* sender,
 			GDBusMethodInvocation* invocation, gpointer user_data) {
 	const gchar* installation = NULL;
 	guint flags = 0;
-
 
 	g_variant_get(parameters, "(u&s)", &flags, &installation);
 	if (!helper_call_ok(connection, sender, invocation, "PruneLocalRepo",
@@ -406,10 +400,8 @@ handle_prune_local_repo(GDBusConnection* connection, const gchar* sender,
 		.installation = installation,
 		.flags = flags,
 	};
-	if (!helper_run_mapped("prune-local-repo", &hargs, invocation))
-		return;
+	if (!helper_run_mapped("prune-local-repo", &hargs, invocation)) return;
 	g_dbus_method_invocation_return_value(invocation, NULL);
-
 }
 
 static void
@@ -419,7 +411,6 @@ handle_remove_local_ref(GDBusConnection* connection, const gchar* sender,
 			GDBusMethodInvocation* invocation, gpointer user_data) {
 	const gchar *remote = NULL, *ref = NULL, *installation = NULL;
 	guint flags = 0;
-
 
 	g_variant_get(parameters, "(u&s&s&s)", &flags, &remote, &ref,
 		      &installation);
@@ -441,10 +432,8 @@ handle_remove_local_ref(GDBusConnection* connection, const gchar* sender,
 		.installation = installation,
 		.flags = flags,
 	};
-	if (!helper_run_mapped("remove-local-ref", &hargs, invocation))
-		return;
+	if (!helper_run_mapped("remove-local-ref", &hargs, invocation)) return;
 	g_dbus_method_invocation_return_value(invocation, NULL);
-
 }
 
 static void handle_run_triggers(GDBusConnection* connection,
@@ -455,7 +444,6 @@ static void handle_run_triggers(GDBusConnection* connection,
 				gpointer user_data) {
 	const gchar* installation = NULL;
 	guint flags = 0;
-
 
 	g_variant_get(parameters, "(u&s)", &flags, &installation);
 	if (!helper_call_ok(connection, sender, invocation, "RunTriggers",
@@ -469,7 +457,6 @@ static void handle_run_triggers(GDBusConnection* connection,
 	};
 	if (!helper_run_mapped("run-triggers", &hargs, invocation)) return;
 	g_dbus_method_invocation_return_value(invocation, NULL);
-
 }
 
 static void
@@ -479,7 +466,6 @@ handle_update_summary(GDBusConnection* connection, const gchar* sender,
 		      GDBusMethodInvocation* invocation, gpointer user_data) {
 	const gchar* installation = NULL;
 	guint flags = 0;
-
 
 	g_variant_get(parameters, "(u&s)", &flags, &installation);
 	if (!helper_call_ok(connection, sender, invocation, "UpdateSummary",
@@ -492,8 +478,7 @@ handle_update_summary(GDBusConnection* connection, const gchar* sender,
 		.installation = installation,
 		.flags = flags,
 	};
-	if (!helper_run_mapped("update-summary", &hargs, invocation))
-		return;
+	if (!helper_run_mapped("update-summary", &hargs, invocation)) return;
 	g_dbus_method_invocation_return_value(invocation, NULL);
 }
 
@@ -505,7 +490,6 @@ static void handle_configure(GDBusConnection* connection, const gchar* sender,
 			     gpointer user_data) {
 	const gchar *key = NULL, *value = NULL, *installation = NULL;
 	guint flags = 0;
-
 
 	g_variant_get(parameters, "(u&s&s&s)", &flags, &key, &value,
 		      &installation);
@@ -548,7 +532,6 @@ handle_configure_remote(GDBusConnection* connection, const gchar* sender,
 	GKeyFile* kf = NULL;
 	gchar* group = NULL;
 	gchar** keys = NULL;
-
 
 	g_variant_get(parameters, "(u&s&s@ay&s)", &flags, &remote, &config,
 		      &gpg_v, &installation);
@@ -627,11 +610,11 @@ static gboolean read_owned_file(const char* path, uid_t uid,
 			    "cannot open %s: %s", path, g_strerror(errno));
 		return FALSE;
 	}
-	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
-	    st.st_uid != uid) {
-		g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_ACCESS_DENIED,
-			    "refusing %s: not a regular file owned by the caller",
-			    path);
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_uid != uid) {
+		g_set_error(
+			error, G_DBUS_ERROR, G_DBUS_ERROR_ACCESS_DENIED,
+			"refusing %s: not a regular file owned by the caller",
+			path);
 		close(fd);
 		return FALSE;
 	}
@@ -649,9 +632,9 @@ static gboolean read_owned_file(const char* path, uid_t uid,
 
 		if (n < 0) {
 			if (errno == EINTR) continue;
-			g_set_error(error, G_DBUS_ERROR,
-				    G_DBUS_ERROR_FAILED, "cannot read %s: %s",
-				    path, g_strerror(errno));
+			g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_FAILED,
+				    "cannot read %s: %s", path,
+				    g_strerror(errno));
 			g_free(buf);
 			close(fd);
 			return FALSE;
@@ -684,8 +667,7 @@ static void install_index_summary(GDBusConnection* connection,
 		g_error_free(error);
 		return;
 	}
-	if (!read_owned_file(summary_path, uid, &summary, &summary_len,
-			     &error))
+	if (!read_owned_file(summary_path, uid, &summary, &summary_len, &error))
 		goto fail;
 	if (summary_len == 0) {
 		g_set_error(&error, G_DBUS_ERROR, G_DBUS_ERROR_INVALID_ARGS,
@@ -724,7 +706,6 @@ static void handle_update_remote(GDBusConnection* connection,
 	gchar *summary_path = NULL, *sig_path = NULL;
 	char* error_msg = NULL;
 
-
 	g_variant_get(parameters, "(u&s&s@ay@ay)", &flags, &remote,
 		      &installation, &summary_v, &sig_v);
 	if (!helper_call_ok(connection, sender, invocation, "UpdateRemote",
@@ -748,8 +729,8 @@ static void handle_update_remote(GDBusConnection* connection,
 		goto out;
 	}
 	if (flags & FLATPAK_HELPER_UPDATE_REMOTE_FLAGS_SUMMARY_IS_INDEX) {
-		install_index_summary(connection, sender, remote,
-				      summary_path, sig_path, invocation);
+		install_index_summary(connection, sender, remote, summary_path,
+				      sig_path, invocation);
 		goto out;
 	}
 
@@ -760,8 +741,7 @@ static void handle_update_remote(GDBusConnection* connection,
 		.installation = installation,
 		.flags = flags,
 	};
-	if (!helper_run_mapped("update-remote", &hargs, invocation))
-		goto out;
+	if (!helper_run_mapped("update-remote", &hargs, invocation)) goto out;
 	g_dbus_method_invocation_return_value(invocation, NULL);
 
 out:
@@ -772,8 +752,7 @@ out:
 	if (sig_v != NULL) g_variant_unref(sig_v);
 }
 
-static gboolean helper_run_mapped(const char* request,
-				  fpkg_helper_args_t* args,
+static gboolean helper_run_mapped(const char* request, fpkg_helper_args_t* args,
 				  GDBusMethodInvocation* invocation) {
 	char** argv = NULL;
 	size_t argc = 0;
@@ -794,9 +773,9 @@ static gboolean helper_run_mapped(const char* request,
 	for (size_t i = 0; i < argc; i++) free(argv[i]);
 	free(argv);
 	if (rc != 0) {
-		g_dbus_method_invocation_return_error(
-			invocation, G_DBUS_ERROR, G_DBUS_ERROR_FAILED,
-			"%s failed", request);
+		g_dbus_method_invocation_return_error(invocation, G_DBUS_ERROR,
+						      G_DBUS_ERROR_FAILED,
+						      "%s failed", request);
 		return FALSE;
 	}
 	return TRUE;
@@ -812,7 +791,6 @@ handle_install_bundle(GDBusConnection* connection, const gchar* sender,
 	const gchar *remote = NULL, *installation = NULL;
 	guint flags = 0;
 	char* ref = NULL;
-
 
 	g_variant_get(parameters, "(@ayu&s&s)", &path_v, &flags, &remote,
 		      &installation);
@@ -835,8 +813,7 @@ handle_install_bundle(GDBusConnection* connection, const gchar* sender,
 
 		if (!caller_uid(connection, sender, &caller, &uerr)) {
 			g_dbus_method_invocation_return_error(
-				invocation, G_DBUS_ERROR,
-				G_DBUS_ERROR_FAILED,
+				invocation, G_DBUS_ERROR, G_DBUS_ERROR_FAILED,
 				"cannot resolve caller: %s", uerr->message);
 			g_error_free(uerr);
 			goto out;
@@ -847,7 +824,8 @@ handle_install_bundle(GDBusConnection* connection, const gchar* sender,
 				invocation, G_DBUS_ERROR,
 				G_DBUS_ERROR_ACCESS_DENIED,
 				"Bundle %s is not a regular file owned by "
-				"the caller", bundle_path);
+				"the caller",
+				bundle_path);
 			goto out;
 		}
 	}
@@ -866,8 +844,8 @@ handle_install_bundle(GDBusConnection* connection, const gchar* sender,
 	};
 	char** argv = NULL;
 	size_t argc = 0;
-	int mapped = fpkg_helper_command("install-bundle", &hargs, &argv,
-					 &argc);
+	int mapped =
+		fpkg_helper_command("install-bundle", &hargs, &argv, &argc);
 	if (mapped < 0) {
 		g_dbus_method_invocation_return_error(
 			invocation, G_DBUS_ERROR, G_DBUS_ERROR_INVALID_ARGS,
@@ -877,7 +855,8 @@ handle_install_bundle(GDBusConnection* connection, const gchar* sender,
 	if (mapped == 0) {
 		g_dbus_method_invocation_return_error(
 			invocation, G_DBUS_ERROR, G_DBUS_ERROR_NOT_SUPPORTED,
-			"No install-bundle command is configured in helper.conf");
+			"No install-bundle command is configured in "
+			"helper.conf");
 		goto out;
 	}
 	int hrc = run_program(argv, -1, -1, -1);
@@ -1177,7 +1156,6 @@ static void on_name_lost(GDBusConnection* connection, const gchar* name,
 
 int system_helper_main(int argc, char* argv[]) {
 	GMainLoop* loop;
-
 
 	loop = g_main_loop_new(NULL, FALSE);
 	g_bus_own_name(G_BUS_TYPE_SYSTEM, SYSHELPER_BUS_NAME,

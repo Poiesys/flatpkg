@@ -67,13 +67,15 @@ int main(void) {
 	// An ordinary write, and its mode is the one asked for.
 	if (write_file_at(dfd, "plain", "hello", 0644) != FPKG_OK)
 		note("write_file_at() failed");
-	if (mode_of(dfd, "plain") != 0644) note("a written file kept another mode");
+	if (mode_of(dfd, "plain") != 0644)
+		note("a written file kept another mode");
 	if (strcmp(slurp(outside), "keep") != 0)
 		note("the outside file changed during a plain write");
 
 	// A symlink is not followed: the target keeps its content and the call
 	// fails rather than succeeding through the link.
-	if (symlinkat(outside, dfd, "link") != 0) note("cannot plant the symlink");
+	if (symlinkat(outside, dfd, "link") != 0)
+		note("cannot plant the symlink");
 	if (write_file_at(dfd, "link", "clobber", 0644) == FPKG_OK)
 		note("write_file_at() followed a symlink");
 	if (strcmp(slurp(outside), "keep") != 0)
@@ -98,7 +100,8 @@ int main(void) {
 		note("cannot plant the key symlink");
 	if (write_secret_file_at(dfd, "klink", "fresh") != FPKG_OK)
 		note("a key symlink was not replaced");
-	if (mode_of(dfd, "klink") != 0600) note("the replacement key is not 0600");
+	if (mode_of(dfd, "klink") != 0600)
+		note("the replacement key is not 0600");
 	if (strcmp(slurp(outside), "keep") != 0)
 		note("a key write followed a symlink");
 
@@ -108,7 +111,8 @@ int main(void) {
 
 		snprintf(p, sizeof(p), "%s/plain", dir);
 		if (mkdir_p(p, 0755) == FPKG_OK)
-			note("mkdir_p() accepted a regular file as a directory");
+			note("mkdir_p() accepted a regular file as a "
+			     "directory");
 	}
 
 	unlinkat(dfd, "plain", 0);

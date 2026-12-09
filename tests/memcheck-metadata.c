@@ -9,9 +9,7 @@
 
 #include "flatpkg.h"
 
-const char* get_string(const char* s) {
-	return s;
-}
+const char* get_string(const char* s) { return s; }
 
 void fp_vlogf(const char* module, const char* prefix, int level,
 	      const char* fmt, va_list ap) {

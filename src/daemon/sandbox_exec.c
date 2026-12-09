@@ -72,7 +72,8 @@ static void write_instance_pid(sandbox_t* sb, pid_t pid) {
 	// open: by path, the app could have moved the directory or replaced it.
 	if (sb->instance_mirror_fd >= 0) {
 		fd = openat(sb->instance_mirror_fd, "pid",
-			    O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC,
+			    O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW |
+				    O_CLOEXEC,
 			    0644);
 		if (fd >= 0) {
 			if (write(fd, buf, (size_t)n) != (ssize_t)n)
@@ -162,17 +163,17 @@ int sandbox_pty_relay(int master, int in_fd, int out_fd, int size_fd, pid_t pid,
 	int done = 0;
 	bool stdin_done = in_fd < 0;
 	bool master_done = false;
-	// The caller's window (size_fd), copied to the master, which signals the
-	// app's foreground group.  The baseline is the pty's current size: a
-	// resize during the seconds of assembly must still reach the app.
+	// The caller's window (size_fd), copied to the master, which signals
+	// the app's foreground group.  The baseline is the pty's current size:
+	// a resize during the seconds of assembly must still reach the app.
 	struct winsize last_ws;
 	memset(&last_ws, 0, sizeof(last_ws));
 	bool have_ws = ioctl(master, TIOCGWINSZ, &last_ws) == 0 &&
 		       last_ws.ws_row > 0 && last_ws.ws_col > 0;
 	while (!done) {
 		// The client is the caller's terminal: once it is gone, reading
-		// in_fd would take input from the shell that just got its prompt
-		// back.  Stop reading and end the app.
+		// in_fd would take input from the shell that just got its
+		// prompt back.  Stop reading and end the app.
 		if (!stdin_done && fpkg_client_gone()) {
 			stdin_done = true;
 			if (kill_on_eof) {
@@ -360,7 +361,8 @@ static void child_drop_identity(const sandbox_plan_t* plan) {
 	{
 		int one = 1;
 
-		if (procctl(P_PID, getpid(), PROC_NO_NEW_PRIVS_CTL, &one) != 0) {
+		if (procctl(P_PID, getpid(), PROC_NO_NEW_PRIVS_CTL, &one) !=
+		    0) {
 			dprintf(2, "flatpkg: no-new-privs: %s\n",
 				strerror(errno));
 			_exit(127);
@@ -495,34 +497,32 @@ static void child_set_host_env(const sandbox_plan_t* plan) {
 				{"C_INCLUDE_PATH", "/app/include"},
 				{"CPLUS_INCLUDE_PATH", "/app/include"},
 				{"LDFLAGS", "-L/app/lib "},
-				{"PKG_CONFIG_PATH",
-				 "/app/lib/pkgconfig:"
-				 "/app/share/pkgconfig:"
-				 "/usr/lib/pkgconfig:"
-				 "/usr/share/pkgconfig"},
+				{"PKG_CONFIG_PATH", "/app/lib/pkgconfig:"
+						    "/app/share/pkgconfig:"
+						    "/usr/lib/pkgconfig:"
+						    "/usr/share/pkgconfig"},
 				{"LC_ALL", "en_US.utf8"},
 				{NULL, NULL}};
 			for (int i = 0; devel_exports[i].name; i++)
 				setenv(devel_exports[i].name,
 				       devel_exports[i].value, 1);
 		} else {
-			static const char* locale_vars[] = {
-				"LANG",
-				"LANGUAGE",
-				"LC_ALL",
-				"LC_ADDRESS",
-				"LC_COLLATE",
-				"LC_CTYPE",
-				"LC_IDENTIFICATION",
-				"LC_MEASUREMENT",
-				"LC_MESSAGES",
-				"LC_MONETARY",
-				"LC_NAME",
-				"LC_NUMERIC",
-				"LC_PAPER",
-				"LC_TELEPHONE",
-				"LC_TIME",
-				NULL};
+			static const char* locale_vars[] = {"LANG",
+							    "LANGUAGE",
+							    "LC_ALL",
+							    "LC_ADDRESS",
+							    "LC_COLLATE",
+							    "LC_CTYPE",
+							    "LC_IDENTIFICATION",
+							    "LC_MEASUREMENT",
+							    "LC_MESSAGES",
+							    "LC_MONETARY",
+							    "LC_NAME",
+							    "LC_NUMERIC",
+							    "LC_PAPER",
+							    "LC_TELEPHONE",
+							    "LC_TIME",
+							    NULL};
 			for (int i = 0; locale_vars[i]; i++) {
 				const char* v = cli_getenv(locale_vars[i]);
 				if (v) setenv(locale_vars[i], v, 0);
@@ -577,7 +577,8 @@ static void child_unset_inherited_env(sandbox_t* sb,
 	for (int i = 0; unset_vars[i]; i++) unsetenv(unset_vars[i]);
 
 	if (sb->egl_vendor_files && sb->egl_vendor_files[0])
-		setenv("__EGL_VENDOR_LIBRARY_FILENAMES", sb->egl_vendor_files, 1);
+		setenv("__EGL_VENDOR_LIBRARY_FILENAMES", sb->egl_vendor_files,
+		       1);
 	if (sb->vulkan_icd_files && sb->vulkan_icd_files[0]) {
 		setenv("VK_ICD_FILENAMES", sb->vulkan_icd_files, 1);
 		setenv("VK_DRIVER_FILES", sb->vulkan_icd_files, 1);
@@ -592,8 +593,7 @@ static void child_unset_inherited_env(sandbox_t* sb,
 			"/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/"
 			"2.10.0/loaders.cache",
 			"/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache",
-			"/usr/lib64/gdk-pixbuf-2.0/2.10.0/loaders.cache",
-			NULL};
+			"/usr/lib64/gdk-pixbuf-2.0/2.10.0/loaders.cache", NULL};
 		for (int i = 0; candidates[i]; i++) {
 			char p[PATH_MAX];
 			snprintf(p, sizeof(p), "%s%s", sb->jailroot,
@@ -644,8 +644,7 @@ static void child_unset_inherited_env(sandbox_t* sb,
 	setenv("ZYPAK_ZYGOTE_STRATEGY_SPAWN", "0", 1);
 }
 
-static void child_set_socket_env(sandbox_t* sb,
-				 const sandbox_plan_t* plan) {
+static void child_set_socket_env(sandbox_t* sb, const sandbox_plan_t* plan) {
 	char buf[4096];
 	bool x11 = plan->sock_x11 ||
 		   (plan->sock_fallback_x11 && !sb->wayland_usable);
@@ -656,8 +655,7 @@ static void child_set_socket_env(sandbox_t* sb,
 	unsetenv("P11_KIT_SERVER_ADDRESS");
 	unsetenv("P11_KIT_SERVER_PID");
 	if (sb->p11kit_socket_name != NULL) {
-		snprintf(buf, sizeof(buf),
-			 "unix:path=/run/flatpak/p11-kit/%s",
+		snprintf(buf, sizeof(buf), "unix:path=/run/flatpak/p11-kit/%s",
 			 sb->p11kit_socket_name);
 		setenv("P11_KIT_SERVER_ADDRESS", buf, 1);
 	}
@@ -669,8 +667,8 @@ static void child_set_socket_env(sandbox_t* sb,
 		if (sb->pulse_bound) {
 			setenv("PULSE_SERVER", "unix:/run/flatpak/pulse/native",
 			       1);
-			setenv("PULSE_CLIENTCONFIG", "/run/flatpak/pulse/config",
-			       1);
+			setenv("PULSE_CLIENTCONFIG",
+			       "/run/flatpak/pulse/config", 1);
 		} else if (!sb->pulse_remote) {
 			unsetenv("PULSE_SERVER");
 		}
@@ -678,8 +676,7 @@ static void child_set_socket_env(sandbox_t* sb,
 	if (plan->sock_ssh_auth) {
 		if (sb->ssh_auth_bound) {
 			const char* hsock = cli_getenv("SSH_AUTH_SOCK");
-			const char* base =
-				hsock ? strrchr(hsock, '/') : NULL;
+			const char* base = hsock ? strrchr(hsock, '/') : NULL;
 			base = base ? base + 1 : hsock;
 			if (base && *base) {
 				snprintf(buf, sizeof(buf),
@@ -691,8 +688,7 @@ static void child_set_socket_env(sandbox_t* sb,
 		}
 	}
 	if (plan->sock_cups) {
-		if (sb->cups_server)
-			setenv("CUPS_SERVER", sb->cups_server, 1);
+		if (sb->cups_server) setenv("CUPS_SERVER", sb->cups_server, 1);
 		else
 			unsetenv("CUPS_SERVER");
 	}
@@ -718,8 +714,7 @@ static void child_set_socket_env(sandbox_t* sb,
 	if (sb->system_bus_proxied && sb->bus_proxy_pid > 0 &&
 	    sb->system_bus_sock)
 		setenv("DBUS_SYSTEM_BUS_ADDRESS", sb->system_bus_sock, 1);
-	if (sb->a11y_bus_proxied && sb->bus_proxy_pid > 0 &&
-	    sb->a11y_bus_sock)
+	if (sb->a11y_bus_proxied && sb->bus_proxy_pid > 0 && sb->a11y_bus_sock)
 		setenv("AT_SPI_BUS_ADDRESS", sb->a11y_bus_sock, 1);
 	else
 		setenv("AT_SPI_BUS_ADDRESS",
@@ -819,8 +814,8 @@ static void child_exec(const fp_metadata_t* meta, const sandbox_plan_t* plan,
 	_exit(127);
 }
 
-static int sandbox_wait_child(const sandbox_plan_t* plan, pid_t pid,
-			      int gate0, int gate1, int* status_out) {
+static int sandbox_wait_child(const sandbox_plan_t* plan, pid_t pid, int gate0,
+			      int gate1, int* status_out) {
 	int ttyfd = -1;
 	unsigned ttymask = 7;
 

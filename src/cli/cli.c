@@ -131,7 +131,8 @@ typedef struct {
 
 #define FLAG(id, l, s, h) {id, l, NULL, s, NULL, h, NULL, NULL, NULL, 0}
 #define VALUE(id, l, s, a, h) {id, l, NULL, s, a, h, NULL, NULL, NULL, 0}
-#define VALUE_SET(id, l, s, a, h, set) {id, l, NULL, s, a, h, NULL, set, NULL, 0}
+#define VALUE_SET(id, l, s, a, h, set)                                         \
+	{id, l, NULL, s, a, h, NULL, set, NULL, 0}
 #define CHOICE(id, l, a, h, set, fl) {id, l, NULL, 0, a, h, NULL, set, NULL, fl}
 #define REFUSED(id, l, a, why) {id, l, NULL, 0, a, NULL, why, NULL, NULL, 0}
 #define NO_OPT {OPT_NONE, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0}
@@ -362,8 +363,8 @@ static const cli_opt_t run_opts[] = {
 static const cli_opt_t override_opts[] = {
 	VALUE_SET(OPT_SHARE, "--share", 0, "NAME", "Share with the host",
 		  share_set),
-	VALUE_SET(OPT_UNSHARE, "--unshare", 0, "NAME",
-		  "Unshare from the host", unshare_set),
+	VALUE_SET(OPT_UNSHARE, "--unshare", 0, "NAME", "Unshare from the host",
+		  unshare_set),
 	CHOICE(OPT_SOCKET, "--socket", "NAME", "Expose a socket", sockets_set,
 	       0),
 	CHOICE(OPT_NOSOCKET, "--nosocket", "NAME", "Do not expose a socket",
@@ -521,10 +522,9 @@ static const char* const groups[] = {G_INSTALL, G_MAINT, G_QUERY, G_RUN,
 				     G_REMOTE,	G_MISC,	 NULL};
 
 #define CLI_CMD_MUTATING (1u << 0) // the daemon arms abort handling
-#define CLI_CMD_TAIL                                                           \
-	(1u << 1)		  // app's arguments follow the first operand
-#define CLI_CMD_LITERAL (1u << 2) // a leading '-' is the user's text
-#define CLI_CMD_HIDDEN (1u << 3)  // not in the help
+#define CLI_CMD_TAIL (1u << 1)	   // app's arguments follow the first operand
+#define CLI_CMD_LITERAL (1u << 2)  // a leading '-' is the user's text
+#define CLI_CMD_HIDDEN (1u << 3)   // not in the help
 #define CLI_CMD_LOCAL                                                          \
 	(1u << 4) // runs in the unprivileged CLI, no daemon needed
 
@@ -614,8 +614,7 @@ static const cli_cmd_t commands[] = {
 	 "as an option.",
 	 no_opts, 1, 1, CLI_CMD_LITERAL | 0},
 	{CMD_LIST_COMMITS, "list-commits", NULL, G_QUERY,
-	 "List deploys kept for rollback", "REF", NULL, no_opts, 1, 1,
-	 0},
+	 "List deploys kept for rollback", "REF", NULL, no_opts, 1, 1, 0},
 	{CMD_HISTORY, "history", NULL, G_QUERY,
 	 "Show the install, upgrade and uninstall log", NULL, NULL, no_opts, 0,
 	 0, CLI_CMD_LOCAL},
@@ -656,12 +655,15 @@ static const cli_cmd_t commands[] = {
 	 remote_add_opts, 1, 2, 0},
 	{CMD_REMOTE_INFO, "remote-info", NULL, G_REMOTE,
 	 "Show information about an application or runtime in a remote",
-	 "REMOTE REF", "REF may name a branch; the remote's own is used "
-	 "otherwise.", remote_info_opts, 2, 2, CLI_CMD_LOCAL},
+	 "REMOTE REF",
+	 "REF may name a branch; the remote's own is used "
+	 "otherwise.",
+	 remote_info_opts, 2, 2, CLI_CMD_LOCAL},
 	{CMD_REMOTE_MODIFY, "remote-modify", NULL, G_REMOTE,
 	 "Modify a remote repository", "NAME",
 	 "Change the URL, the GPG settings or the imported keys of an "
-	 "existing remote.", remote_modify_opts, 1, 1, 0},
+	 "existing remote.",
+	 remote_modify_opts, 1, 1, 0},
 	{CMD_REMOTE_LIST, "remote-list", "remotes", G_REMOTE,
 	 "List configured remotes", NULL, NULL, no_opts, 0, 0, 0},
 	{CMD_REMOTE_DELETE, "remote-delete", NULL, G_REMOTE,
@@ -733,9 +735,9 @@ void cli_complete_commands(void) {
 }
 
 static const cli_opt_t* const opt_tables[] = {
-	global_opts,  install_opts, uninstall_opts, update_opts,
-	upgrade_opts, repair_opts,	 ps_opts,	remote_add_opts,
-	run_opts,     override_opts, NULL};
+	global_opts, install_opts, uninstall_opts,  update_opts, upgrade_opts,
+	repair_opts, ps_opts,	   remote_add_opts, run_opts,	 override_opts,
+	NULL};
 
 static void choices_join(const cli_opt_t* o, char* out, size_t n);
 static const char* const* opt_values(const cli_opt_t* o);
@@ -743,13 +745,14 @@ static bool opt_visible(const cli_opt_t* o);
 
 static const cli_opt_t* find_opt(const char* name) {
 	for (size_t t = 0; opt_tables[t] != NULL; t++)
-		for (const cli_opt_t* o = opt_tables[t]; o->id != OPT_NONE; o++) {
+		for (const cli_opt_t* o = opt_tables[t]; o->id != OPT_NONE;
+		     o++) {
 			if (o->lname != NULL && strcmp(o->lname, name) == 0)
 				return o;
 			if (o->alt != NULL && strcmp(o->alt, name) == 0)
 				return o;
-			if (name[0] == '-' && name[1] != '\0' && name[2] == '\0' &&
-			    o->sname == name[1])
+			if (name[0] == '-' && name[1] != '\0' &&
+			    name[2] == '\0' && o->sname == name[1])
 				return o;
 		}
 	return NULL;
@@ -759,7 +762,8 @@ static void opt_words(const cli_opt_t* tab) {
 	for (const cli_opt_t* o = tab; o->id != OPT_NONE; o++) {
 		if (!opt_visible(o)) continue;
 		if (o->sname != 0) fp_outl("-%c", o->sname);
-		if (o->lname != NULL) fp_outl("%s%s", o->lname, o->arg ? "=" : "");
+		if (o->lname != NULL)
+			fp_outl("%s%s", o->lname, o->arg ? "=" : "");
 		if (o->alt != NULL) fp_outl("%s%s", o->alt, o->arg ? "=" : "");
 	}
 }
@@ -891,7 +895,8 @@ static bool comp_cmd_names(char* out, size_t n) {
 	out[0] = '\0';
 	for (const cli_cmd_t* c = commands; c->name; c++) {
 		fits = comp_word(out, n, c->name) && fits;
-		if (c->alias != NULL) fits = comp_word(out, n, c->alias) && fits;
+		if (c->alias != NULL)
+			fits = comp_word(out, n, c->alias) && fits;
 	}
 	return fits;
 }
@@ -920,7 +925,8 @@ static void comp_line(const char* line) { fp_outl("%s", line); }
 static bool comp_bash_values(void) {
 	bool any = false;
 	for (size_t t = 0; opt_tables[t] != NULL; t++)
-		for (const cli_opt_t* o = opt_tables[t]; o->id != OPT_NONE; o++) {
+		for (const cli_opt_t* o = opt_tables[t]; o->id != OPT_NONE;
+		     o++) {
 			if (!opt_visible(o) || o->lname == NULL ||
 			    opt_values(o) == NULL)
 				continue;
@@ -943,7 +949,8 @@ static bool comp_bash_values(void) {
 static void comp_zsh_values(void) {
 	bool any = false;
 	for (size_t t = 0; opt_tables[t] != NULL; t++)
-		for (const cli_opt_t* o = opt_tables[t]; o->id != OPT_NONE; o++) {
+		for (const cli_opt_t* o = opt_tables[t]; o->id != OPT_NONE;
+		     o++) {
 			if (!opt_visible(o) || o->lname == NULL ||
 			    opt_values(o) == NULL)
 				continue;
@@ -964,7 +971,8 @@ static void comp_zsh_values(void) {
 
 static void comp_fish_values(void) {
 	for (size_t t = 0; opt_tables[t] != NULL; t++)
-		for (const cli_opt_t* o = opt_tables[t]; o->id != OPT_NONE; o++) {
+		for (const cli_opt_t* o = opt_tables[t]; o->id != OPT_NONE;
+		     o++) {
 			if (!opt_visible(o) || o->lname == NULL ||
 			    opt_values(o) == NULL)
 				continue;
@@ -1020,10 +1028,12 @@ static void emit_bash(const char* prog) {
 	comp_line("        -*) ;;");
 	for (const cli_cmd_t* c = commands; c->name; c++) {
 		if (c->alias != NULL)
-			fp_outl("        %s|%s) cmd=\"${COMP_WORDS[i]}\"; break ;;",
+			fp_outl("        %s|%s) cmd=\"${COMP_WORDS[i]}\"; "
+				"break ;;",
 				c->name, c->alias);
 		else
-			fp_outl("        %s) cmd=\"${COMP_WORDS[i]}\"; break ;;",
+			fp_outl("        %s) cmd=\"${COMP_WORDS[i]}\"; break "
+				";;",
 				c->name);
 	}
 	comp_line("        esac");
@@ -1052,7 +1062,8 @@ static void emit_bash(const char* prog) {
 		comp_line("            set -f");
 		comp_line("            pre=\"${cur#*=}\"");
 		comp_line("            for v in $vals; do");
-		comp_line("                case \"$v\" in \"$pre\"*) COMPREPLY+=(\"$opt=$v\") ;; esac");
+		comp_line("                case \"$v\" in \"$pre\"*) "
+			  "COMPREPLY+=(\"$opt=$v\") ;; esac");
 		comp_line("            done");
 		comp_line("            set +f");
 		comp_line("            return 0");
@@ -1066,7 +1077,8 @@ static void emit_bash(const char* prog) {
 	comp_line("        if [[ \"$cur\" != -* ]]; then");
 	comp_line("            local npos=0");
 	comp_line("            for ((i = 2; i < COMP_CWORD; i++)); do");
-	comp_line("                case \"${COMP_WORDS[i]}\" in -*) ;; *) npos=$((npos + 1)) ;; esac");
+	comp_line("                case \"${COMP_WORDS[i]}\" in -*) ;; *) "
+		  "npos=$((npos + 1)) ;; esac");
 	comp_line("            done");
 	comp_line("            if [ \"$npos\" -ge 1 ]; then");
 	comp_line("                COMPREPLY=($(compgen -f -- \"$cur\"))");
@@ -1094,9 +1106,11 @@ static void emit_bash(const char* prog) {
 	comp_line("    esac");
 	comp_line("");
 	comp_line("    case \"$kinds\" in");
-	comp_line("    files) COMPREPLY=($(compgen -f -- \"$cur\")); return 0 ;;");
+	comp_line("    files) COMPREPLY=($(compgen -f -- \"$cur\")); return 0 "
+		  ";;");
 	comp_line("    \"\") ;;");
-	comp_line("    *) for kind in $kinds; do words=\"$words $(flatpkg complete \"$kind\" 2>/dev/null)\"; done ;;");
+	comp_line("    *) for kind in $kinds; do words=\"$words $(flatpkg "
+		  "complete \"$kind\" 2>/dev/null)\"; done ;;");
 	comp_line("    esac");
 	comp_line("    COMPREPLY=($(compgen -W \"$words\" -- \"$cur\"))");
 	comp_line("    return 0");
@@ -1179,8 +1193,8 @@ static void emit_zsh(const char* prog) {
 			fp_outl("        %s|%s) opts=(%s); kinds=(%s) ;;",
 				c->name, c->alias, words, kinds);
 		else
-			fp_outl("        %s) opts=(%s); kinds=(%s) ;;",
-				c->name, words, kinds);
+			fp_outl("        %s) opts=(%s); kinds=(%s) ;;", c->name,
+				words, kinds);
 	}
 	fp_outl("        *) opts=(%s); kinds=() ;;", global);
 	comp_line("        esac");
@@ -1193,7 +1207,8 @@ static void emit_zsh(const char* prog) {
 	comp_line("                return");
 	comp_line("            fi");
 	comp_line("        fi");
-	comp_line("        (( ${#opts} )) && _describe -t options 'option' opts");
+	comp_line(
+		"        (( ${#opts} )) && _describe -t options 'option' opts");
 	comp_line("        for kind in $kinds; do");
 	comp_line("            case $kind in");
 	comp_line("            files) _files ;;");
@@ -1232,7 +1247,9 @@ static void emit_fish(const char* prog) {
 		fp_outl("    printf '%%s\\n' %s", FLATPKG_SYSTEM_HELPER_ARG);
 		comp_line("end");
 		comp_line("");
-		fp_outl("complete -c %s -f -n \"not __fish_seen_subcommand_from (%s_commands)\" -a \"(%s_commands)\"",
+		fp_outl("complete -c %s -f -n \"not "
+			"__fish_seen_subcommand_from (%s_commands)\" -a "
+			"\"(%s_commands)\"",
 			prog, fn, fn);
 		return;
 	}
@@ -1287,12 +1304,15 @@ static void emit_fish(const char* prog) {
 	comp_line("end");
 	comp_line("");
 	fp_outl("for prog in %s", prog);
-	fp_outl("    complete -c $prog -f -n \"not __fish_seen_subcommand_from (%s_commands)\" -a \"(%s_commands)\"",
+	fp_outl("    complete -c $prog -f -n \"not __fish_seen_subcommand_from "
+		"(%s_commands)\" -a \"(%s_commands)\"",
 		fn, fn);
 	fp_outl("    for cmd in (%s_commands)", fn);
-	fp_outl("        complete -c $prog -f -n \"__fish_seen_subcommand_from $cmd\" -a \"(%s_words)\"",
+	fp_outl("        complete -c $prog -f -n \"__fish_seen_subcommand_from "
+		"$cmd\" -a \"(%s_words)\"",
 		fn);
-	fp_outl("        complete -c $prog -f -n \"__fish_seen_subcommand_from $cmd\" -a \"(%s_operands)\"",
+	fp_outl("        complete -c $prog -f -n \"__fish_seen_subcommand_from "
+		"$cmd\" -a \"(%s_operands)\"",
 		fn);
 	comp_line("    end");
 	fp_outl("    complete -c $prog -f -a \"(%s_opt_values)\"", fn);
@@ -1337,10 +1357,9 @@ static void man_opt_head(const cli_opt_t* o) {
 		n += (size_t)snprintf(buf + n, sizeof(buf) - n, " , Fl %s",
 				      o->alt + 1);
 	if (o->arg != NULL)
-		n += (size_t)snprintf(buf + n, sizeof(buf) - n,
-				      o->lname != NULL ? " Ns = Ns Ar %s"
-						       : " Ar %s",
-				      o->arg);
+		n += (size_t)snprintf(
+			buf + n, sizeof(buf) - n,
+			o->lname != NULL ? " Ns = Ns Ar %s" : " Ar %s", o->arg);
 	fp_outl("%s", buf);
 }
 
@@ -1681,7 +1700,8 @@ static void cli_apply_env(cli_globals_t* g) {
 }
 
 // Walk argv like a command line: globals before the command apply, the terminal
-// ones stop the walk, and after it only non-terminal ones do, never past the app's operands.
+// ones stop the walk, and after it only non-terminal ones do, never past the
+// app's operands.
 static int cli_scan(int argc, char* const* argv, int first, cli_globals_t* g,
 		    bool report) {
 	assert(argv != NULL);
@@ -1771,7 +1791,6 @@ const char* cli_run_app_id(int argc, char* const* argv) {
 	return NULL;
 }
 
-
 static void push(strlist_t* l, const char* item) {
 	char** items = realloc(l->items, (l->count + 1) * sizeof(char*));
 	if (items == NULL || (items[l->count] = strdup(item)) == NULL) {
@@ -1789,7 +1808,6 @@ static void set_str(char** dst, const char* v) {
 	*dst = copy;
 }
 
-
 // `flatpak install REMOTE REF...` takes an optional leading remote.  It is a
 // remote only when the word names a configured one, so `install gedit` stays a
 // ref lookup; the refs are re-spelled as `REMOTE:REF` here, where argv is read.
@@ -1799,8 +1817,7 @@ static void install_leading_remote(cli_req_t* r) {
 	if (strchr(remote, '.') != NULL || strchr(remote, ':') != NULL ||
 	    strchr(remote, '/') != NULL)
 		return;
-	if (!remote_name_valid(remote) || !ostree_remote_exists(remote))
-		return;
+	if (!remote_name_valid(remote) || !ostree_remote_exists(remote)) return;
 	char** owned = calloc(r->nops - 1, sizeof(*owned));
 	if (owned == NULL) {
 		fpkg_errorf("out of memory");
@@ -1983,7 +2000,8 @@ static int apply_run(cli_req_t* r, int id, const char* v) {
 	return 0;
 }
 
-// An override is a metadata keyfile's worth of changes; a leading `!` removes an entry.
+// An override is a metadata keyfile's worth of changes; a leading `!` removes
+// an entry.
 static int over_add(cli_req_t* r, strlist_t* l, const char* v, bool neg,
 		    const char* policy) {
 	char buf[1024];
@@ -2270,8 +2288,8 @@ int cli_parse(int argc, char* const* argv, cli_req_t* r) {
 			fpkg_errorf("cannot locate the user installation");
 			return 1;
 		}
-		if (user_socket_path(r->user_socket,
-				     sizeof(r->user_socket)) != 0) {
+		if (user_socket_path(r->user_socket, sizeof(r->user_socket)) !=
+		    0) {
 			fpkg_errorf("cannot locate the user daemon socket");
 			return 1;
 		}
@@ -2404,7 +2422,8 @@ static void b_wrap(buf_t* b, const char* text, size_t indent, size_t col,
 	b_str(b, "\n");
 }
 
-// Colour where it can be seen: a terminal, a client with one behind the daemon, or FORCE_COLOR.
+// Colour where it can be seen: a terminal, a client with one behind the daemon,
+// or FORCE_COLOR.
 static bool help_color(int fd) {
 	if (!fp_get_color()) return false;
 	const char* fc = cli_getenv("FORCE_COLOR");

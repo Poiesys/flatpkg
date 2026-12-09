@@ -66,7 +66,8 @@ int setrlimit(__rlimit_resource_t resource, const struct rlimit* rlim) {
 	if (is_synth(resource)) {
 		synth_init();
 		// Record rather than reject: the host cannot enforce a Linux RT
-		// priority through these limits, and refusing would fail probes.
+		// priority through these limits, and refusing would fail
+		// probes.
 		synth[resource] = *rlim;
 		trace("setrlimit", resource,
 		      (unsigned long long)synth[resource].rlim_cur,

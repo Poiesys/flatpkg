@@ -58,7 +58,8 @@ int main(void) {
 	// A mount that refuses to unmount: the root and everything in it stay.
 	g_refuse = true;
 	if (sandbox_remove_jail_root(g_root) == 0) {
-		fprintf(stderr, "FAIL: removed a root with a mount still under it\n");
+		fprintf(stderr,
+			"FAIL: removed a root with a mount still under it\n");
 		rc = 1;
 	}
 	if (access(g_root, F_OK) != 0) {
@@ -69,7 +70,8 @@ int main(void) {
 	// Once the mount is gone, the guard lets the removal through.
 	g_refuse = false;
 	if (sandbox_remove_jail_root(g_root) != 0) {
-		fprintf(stderr, "FAIL: did not remove the root once unmounted\n");
+		fprintf(stderr,
+			"FAIL: did not remove the root once unmounted\n");
 		rc = 1;
 	}
 	if (access(g_root, F_OK) == 0) {
@@ -108,10 +110,10 @@ int main(void) {
 			rc = 1;
 		}
 	}
-	// The lock probe judges the file it opened.  A lock that is not a regular
-	// file - a dangling symlink, a fifo, a directory - is one the sweep cannot
-	// read, so its root counts as held and is left alone; a symlink followed by
-	// the open would read as free and lose the root.
+	// The lock probe judges the file it opened.  A lock that is not a
+	// regular file - a dangling symlink, a fifo, a directory - is one the
+	// sweep cannot read, so its root counts as held and is left alone; a
+	// symlink followed by the open would read as free and lose the root.
 	{
 		char lock[PATH_MAX];
 		int fd;
@@ -125,7 +127,8 @@ int main(void) {
 		snprintf(lock, sizeof(lock), "%s/.lock", tmpl);
 
 		if (root_is_held(g_root)) {
-			fprintf(stderr, "FAIL: a root with no lock counts as held\n");
+			fprintf(stderr,
+				"FAIL: a root with no lock counts as held\n");
 			rc = 1;
 		}
 		fd = open(lock, O_CREAT | O_RDWR, 0600);
@@ -135,7 +138,8 @@ int main(void) {
 		}
 		close(fd);
 		if (root_is_held(g_root)) {
-			fprintf(stderr, "FAIL: an unlocked lock counts as held\n");
+			fprintf(stderr,
+				"FAIL: an unlocked lock counts as held\n");
 			rc = 1;
 		}
 		fd = open(lock, O_RDWR);
@@ -156,7 +160,8 @@ int main(void) {
 			return 2;
 		}
 		if (!root_is_held(g_root)) {
-			fprintf(stderr, "FAIL: a symlinked lock counts as free\n");
+			fprintf(stderr,
+				"FAIL: a symlinked lock counts as free\n");
 			rc = 1;
 		}
 		unlink(lock);
@@ -174,18 +179,21 @@ int main(void) {
 			return 2;
 		}
 		if (!root_is_held(g_root)) {
-			fprintf(stderr, "FAIL: a directory named .lock counts as "
-					"free\n");
+			fprintf(stderr,
+				"FAIL: a directory named .lock counts as "
+				"free\n");
 			rc = 1;
 		}
 		rmdir(lock);
 		if (sandbox_remove_jail_root(g_root) != 0) {
-			fprintf(stderr, "FAIL: could not clean up the lock cases\n");
+			fprintf(stderr,
+				"FAIL: could not clean up the lock cases\n");
 			rc = 1;
 		}
 	}
 
 	if (rc == 0)
-		printf("PASS: refusal, removal, the path shape and the lock probe\n");
+		printf("PASS: refusal, removal, the path shape and the lock "
+		       "probe\n");
 	return rc;
 }

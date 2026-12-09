@@ -28,7 +28,6 @@
 #include <glib.h>
 #include <zlib.h>
 
-
 #include "flatpkg.h"
 #define FPKG_MODULE "ostree"
 #include "fpkglog.h"
@@ -130,8 +129,7 @@ int fp_repo_verify_commit(const char* checksum, const char* remote,
 			  char** out_error);
 int atomic_symlink(const char* target, const char* link_path);
 int ref_parse(const char* s, fpkg_ref_t* out);
-void ref_full(const fpkg_ref_t* r, const char* type, char* out,
-		     size_t len);
+void ref_full(const fpkg_ref_t* r, const char* type, char* out, size_t len);
 char* remote_setting(const char* remote, const char* key);
 char** list_remotes(size_t* n_out);
 char* first_remote(void);
@@ -148,45 +146,40 @@ size_t buf_append_capped(char** buf, size_t* cap, size_t* len, bool* stopped,
 			 const char* data, size_t n);
 
 int ostree_run_cb(char* const argv[], tool_res_t* res, tool_line_cb cb,
-			 void* arg, void (*tick)(void* tick_arg),
-			 void* tick_arg);
+		  void* arg, void (*tick)(void* tick_arg), void* tick_arg);
 int ostree_run(char* const argv[], tool_res_t* res);
 void log_tool_stderr(const tool_res_t* res);
 void spinner_tick_cb(void* arg);
 int ensure_repo(void);
 int parallel_pull(pull_job_t* jobs, size_t n, flatpkg_txn_t* txn);
-void pull_job_init(pull_job_t* job, const char* remote,
-			  const char* refstr);
+void pull_job_init(pull_job_t* job, const char* remote, const char* refstr);
 void pull_jobs_free(pull_job_t* jobs, size_t n);
 void flatpak_ref_header(const char* refstr, char* out, size_t outlen);
 void prefetched_add(const char* refstr);
 int tool_pull(const char* remote, const char* refstr);
 int tool_pull_metadata(const char* remote, const char* refstr);
-int tool_rev_parse(const tool_ctx_t* tc, const char* refstr,
-			  char* commit_out, size_t len);
-int tool_rev_probe(const tool_ctx_t* tc, const char* refstr,
-			  char* commit_out, size_t len);
+int tool_rev_parse(const tool_ctx_t* tc, const char* refstr, char* commit_out,
+		   size_t len);
+int tool_rev_probe(const tool_ctx_t* tc, const char* refstr, char* commit_out,
+		   size_t len);
 int deploy_checkout(const tool_ctx_t* tc, const char* type,
-			   const fpkg_ref_t* ref, const char* commit,
-			   char* deploy_out, size_t outlen);
+		    const fpkg_ref_t* ref, const char* commit, char* deploy_out,
+		    size_t outlen);
 int make_active(const char* deploy_host_path);
 void write_origin(const char* deploy_host_path, const char* remote);
 bool deploy_exists(const char* type, const char* id);
 bool deploy_branch_dir(const char* deploy, char* out, size_t outlen);
 int install_one(const fpkg_ref_t* ref, const char* pull_type,
-		       const char* deploy_type, const char* remote);
+		const char* deploy_type, const char* remote);
 bool remote_local_path(const char* remote, char* out, size_t len);
-char** fetch_remote_refs(const char* remote, size_t* n_out,
-				fp_spin_t* sp);
-remote_refs_t* remote_refs_cached(const char* remote,
-					 const char* label);
-void install_extensions(const char* remote, const fpkg_ref_t* rt,
-			       char** srefs, size_t nsrefs);
+char** fetch_remote_refs(const char* remote, size_t* n_out, fp_spin_t* sp);
+remote_refs_t* remote_refs_cached(const char* remote, const char* label);
+void install_extensions(const char* remote, const fpkg_ref_t* rt, char** srefs,
+			size_t nsrefs);
 int ostree_install_extension_ref(const char* ref);
 char* commit_xa_metadata(const char* commit);
 char* cat_commit_metadata(const char* commit);
-char* summary_ref_metadata_text(const char* remote,
-				       const char* refstr);
+char* summary_ref_metadata_text(const char* remote, const char* refstr);
 char* summary_ref_commit(const char* remote, const char* refstr);
 char* remote_for_ref(const char* prefer, const char* ref);
 int remote_info_ref(const char* remote, const char* request, bool app,
@@ -195,20 +188,19 @@ const char* ref_body(const char* ref);
 void prefetched_clear(void);
 void related_refs_for_metadata(const fp_metadata_t* meta,
 			       const char* parent_branch, const char* arch,
-			       char** srefs, size_t nsrefs,
-			       fpkg_ref_t** refs, size_t* nrefs);
+			       char** srefs, size_t nsrefs, fpkg_ref_t** refs,
+			       size_t* nrefs);
 int update_deploy(const char* ref);
 
 int find_deploy_dir(const char* type, const fpkg_ref_t* r, char* out,
-			   size_t len);
+		    size_t len);
 bool remote_name_valid(const char* name);
 // A URL that may be handed to ostree's argv: a scheme, and no leading dash.
 bool remote_url_ok(const char* url);
 bool is_commit_dir_name(const char* name);
 int collect_commit_dirs(const char* branch_dir, bool newest_first,
-			       commit_dir_t** out);
+			commit_dir_t** out);
 void write_deploy_data(const char* branch_dir, const char* commit,
-			      const char* origin, char** subpaths,
-			      size_t nsubpaths);
+		       const char* origin, char** subpaths, size_t nsubpaths);
 
 #endif /* FLATPKG_OSTREE_INTERNAL_H */

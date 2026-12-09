@@ -85,7 +85,7 @@ void free_snapshot(char** snap) {
 }
 
 int read_instance_info(const char* path, char* app_out, size_t app_n,
-			      int* jid_out) {
+		       int* jid_out) {
 	FILE* f = fopen(path, "r");
 	if (!f) return -1;
 	char line[512];

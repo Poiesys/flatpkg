@@ -274,10 +274,9 @@ int fp_extensions_apply(const fp_metadata_t* app_meta, sandbox_t* sb) {
 			bool aexp = g->subdirectories || g->versions.count > 1;
 			if (aexp && g->versions.count > 0) {
 				for (size_t v = 0; v < g->versions.count; v++)
-					resolve_extension(sb, g, "/app",
-							  app_arch,
-							  g->versions.items[v],
-							  true);
+					resolve_extension(
+						sb, g, "/app", app_arch,
+						g->versions.items[v], true);
 			} else {
 				resolve_extension(sb, g, "/app", app_arch,
 						  g->version && *g->version
@@ -317,8 +316,7 @@ int fp_extensions_apply(const fp_metadata_t* app_meta, sandbox_t* sb) {
 	for (int i = 0; ldconfig_rel[i]; i++) {
 		snprintf(ldconfig, sizeof(ldconfig), "%s%s", sb->jailroot,
 			 ldconfig_rel[i]);
-		if (access(ldconfig, X_OK) == 0 &&
-		    ldconfig_trusted(ldconfig)) {
+		if (access(ldconfig, X_OK) == 0 && ldconfig_trusted(ldconfig)) {
 			use_ld_so_cache = true;
 			break;
 		}

@@ -137,7 +137,7 @@ char* world_dep_format(const flatpkg_dep_t* dep) {
 		break;
 	}
 	if (!fpkg_buf_append(buf, sizeof(buf), &off, "%s%s", kind_str,
-			    dep->name))
+			     dep->name))
 		return xstrdup("");
 	if (dep->remote != NULL &&
 	    !fpkg_buf_append(buf, sizeof(buf), &off, "@%s", dep->remote))
@@ -524,8 +524,9 @@ static bool ref_is_referenced(const char* ref,
 			if (strcmp(world->items[i].name, id) == 0) return true;
 		return false;
 	}
-	// A runtime can declare and be declared by other runtimes, so scanning only the
-	// world apps' metadata would read the extensions they pulled in as orphans.
+	// A runtime can declare and be declared by other runtimes, so scanning
+	// only the world apps' metadata would read the extensions they pulled
+	// in as orphans.
 	if (idset_has(&g_closure, id)) return true;
 	return ostree_deploy_referenced(ref);
 }
@@ -766,8 +767,9 @@ int solver_solve(const flatpkg_dep_array_t* world, unsigned flags,
 		}
 	}
 
-	// The closure holds only what is installed, so a missing runtime or extension is
-	// planned here under the launch-time resolver's rules (.Debug/no-autodownload skipped).
+	// The closure holds only what is installed, so a missing runtime or
+	// extension is planned here under the launch-time resolver's rules
+	// (.Debug/no-autodownload skipped).
 	for (size_t i = 0; i < nincoming; i++) {
 		const solver_incoming_t* inc = &incoming[i];
 		const char* iarch = inc->ref.arch ? inc->ref.arch : "";
@@ -781,11 +783,11 @@ int solver_solve(const flatpkg_dep_array_t* world, unsigned flags,
 		// (its Locale, its Debug) are published on the app's branch.
 		const char* ebranch = ibranch;
 		fpkg_ref_t rt;
-		bool have_rt = inc->meta.runtime_ref && *inc->meta.runtime_ref &&
+		bool have_rt = inc->meta.runtime_ref &&
+			       *inc->meta.runtime_ref &&
 			       ref_parse(inc->meta.runtime_ref, &rt) == 0;
 		if (have_rt) {
-			const char* rbranch =
-				rt.branch ? rt.branch : "stable";
+			const char* rbranch = rt.branch ? rt.branch : "stable";
 
 			ebranch = rbranch;
 			if (!installed_has(installed, ninst, "runtime", rt.id,
@@ -801,10 +803,10 @@ int solver_solve(const flatpkg_dep_array_t* world, unsigned flags,
 		for (size_t g = 0; g < inc->meta.next_groups; g++) {
 			const fp_ext_group_t* grp = &inc->meta.ext_groups[g];
 			if (!grp->id || !*grp->id) continue;
-			const char* gbranch = app_own_extension(
-						      inc->ref.id, grp->id)
-						  ? ibranch
-						  : ebranch;
+			const char* gbranch =
+				app_own_extension(inc->ref.id, grp->id)
+					? ibranch
+					: ebranch;
 			const char* branches[16];
 			size_t nb = ostree_group_install_branches(
 				grp, iarch, gbranch, branches, 16);
@@ -820,8 +822,9 @@ int solver_solve(const flatpkg_dep_array_t* world, unsigned flags,
 		if (have_rt) ref_free(&rt);
 	}
 
-	// Heal: the world implies a complete set, so a missing dependency of an installed
-	// app or runtime is planned too. A remote is only asked when a gap exists.
+	// Heal: the world implies a complete set, so a missing dependency of an
+	// installed app or runtime is planned too. A remote is only asked when
+	// a gap exists.
 	for (size_t j = 0; j < ninst; j++) {
 		char type[64];
 		if (sscanf(installed[j], "%63[^/]", type) != 1) continue;
@@ -843,8 +846,9 @@ int solver_solve(const flatpkg_dep_array_t* world, unsigned flags,
 		free(miss);
 	}
 
-	// An installed ref not in the world and not referenced by one is removed
-	// (apk-style). An upgrade only sweeps with --prune; install and uninstall always do.
+	// An installed ref not in the world and not referenced by one is
+	// removed (apk-style). An upgrade only sweeps with --prune; install and
+	// uninstall always do.
 	bool sweep =
 		!(flags & (FLATPKG_SOLVERF_UPGRADE | FLATPKG_SOLVERF_REPAIR)) ||
 		(flags & FLATPKG_SOLVERF_PRUNE);
@@ -878,7 +882,6 @@ bool changeset_has_work(const flatpkg_changeset_t* cs) {
 	return false;
 }
 
-
 static int g_txn_depth;
 
 bool flatpkg_txn_active(void) { return g_txn_depth > 0; }
@@ -907,8 +910,8 @@ void flatpkg_txn_begin(flatpkg_txn_t* t, size_t total) {
 }
 
 static void txn_took(const flatpkg_txn_t* t, char* out, size_t len) {
-	// A no-op change list begins no timer: flatpkg_txn_begin() returns before
-	// it starts one, and the zero would read as "took 55 years".
+	// A no-op change list begins no timer: flatpkg_txn_begin() returns
+	// before it starts one, and the zero would read as "took 55 years".
 	double sec = 0.0;
 
 	if (t->start_ns != 0)
@@ -925,8 +928,9 @@ void flatpkg_txn_op(flatpkg_txn_t* t, const char* verb, const char* ref) {
 	if (t->started) t->done++;
 	t->started = true;
 	if (t->nested) return;
-	// One bar spans the transaction: pulls then installs. It stays at finished work
-	// while the label names the current op, so the label must count done+1.
+	// One bar spans the transaction: pulls then installs. It stays at
+	// finished work while the label names the current op, so the label must
+	// count done+1.
 	if (t->pinned) {
 		char label[48];
 		size_t cur = t->done + 1;

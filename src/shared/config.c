@@ -30,22 +30,38 @@ static void tokens_free(char** argv, size_t n) {
 static const char* placeholder(const char c, const fpkg_helper_args_t* args) {
 	assert(args != NULL);
 	switch (c) {
-	case 'r': return args->ref;
-	case 'i': return args->installation;
-	case 'b': return args->bundle;
-	case 'n': return args->remote;
-	case 'o': return args->origin;
-	case 'a': return args->arch;
-	case 's': return args->subpaths;
-	case 'P': return args->previous;
-	case 'c': return args->config;
-	case 'u': return args->url;
-	case 'k': return args->key;
-	case 'v': return args->value;
-	case 'S': return args->summary;
-	case 'G': return args->summary_sig;
-	case 'd': return args->src_dir;
-	default: return NULL;
+	case 'r':
+		return args->ref;
+	case 'i':
+		return args->installation;
+	case 'b':
+		return args->bundle;
+	case 'n':
+		return args->remote;
+	case 'o':
+		return args->origin;
+	case 'a':
+		return args->arch;
+	case 's':
+		return args->subpaths;
+	case 'P':
+		return args->previous;
+	case 'c':
+		return args->config;
+	case 'u':
+		return args->url;
+	case 'k':
+		return args->key;
+	case 'v':
+		return args->value;
+	case 'S':
+		return args->summary;
+	case 'G':
+		return args->summary_sig;
+	case 'd':
+		return args->src_dir;
+	default:
+		return NULL;
 	}
 }
 
@@ -69,10 +85,11 @@ static char* expand_word(const char* word, const fpkg_helper_args_t* args) {
 			} else {
 				val = placeholder(p[1], args);
 			}
-			// An unknown placeholder is a configuration error, not a
-			// literal: passing "%p" through handed the mapped command a
-			// word the admin did not write.  The command map is parsed
-			// once per request, and the entry is refused instead.
+			// An unknown placeholder is a configuration error, not
+			// a literal: passing "%p" through handed the mapped
+			// command a word the admin did not write.  The command
+			// map is parsed once per request, and the entry is
+			// refused instead.
 			if (val == NULL && p[1] != 'f') {
 				free(out);
 				return NULL;

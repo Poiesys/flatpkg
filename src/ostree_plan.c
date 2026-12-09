@@ -7,10 +7,9 @@ void ostree_set_offline_refs(bool on) { g_offline_refs = on; }
 
 // Forward declarations for helpers used before their definition.
 void related_refs_for_metadata(const fp_metadata_t* meta,
-				      const char* parent_branch,
-				      const char* arch, char** srefs,
-				      size_t nsrefs, fpkg_ref_t** out,
-				      size_t* nout);
+			       const char* parent_branch, const char* arch,
+			       char** srefs, size_t nsrefs, fpkg_ref_t** out,
+			       size_t* nout);
 static const char* plan_meta_text(const char* ref);
 static void uninstall_collect_reverse_deps(const char* ref_id,
 					   flatpkg_dep_array_t* world,
@@ -79,8 +78,7 @@ static void remote_refs_drop(remote_refs_t* e) {
 	e->refs = NULL;
 	e->n = 0;
 }
-remote_refs_t* remote_refs_cached(const char* remote,
-					 const char* label) {
+remote_refs_t* remote_refs_cached(const char* remote, const char* label) {
 	time_t now = time(NULL);
 	remote_refs_t* e = NULL;
 	for (size_t i = 0; i < g_nrrefs; i++)
@@ -161,9 +159,10 @@ static int resolve_install_ref(const char* remote, unsigned kinds,
 			   arch, branch) != 4)
 			continue;
 		bool is_runtime = strcmp(kind, "runtime") == 0;
-		// A summary also carries kinds that are not an installable ref for
-		// this lookup - NVIDIA publishes internal/<id>/<arch>/pinned next to
-		// the app - so those are skipped whatever was asked for.
+		// A summary also carries kinds that are not an installable ref
+		// for this lookup - NVIDIA publishes
+		// internal/<id>/<arch>/pinned next to the app - so those are
+		// skipped whatever was asked for.
 		if (strcmp(kind, "app") != 0 && !is_runtime) continue;
 		if (is_runtime ? !(kinds & FPKG_REF_RUNTIME)
 			       : !(kinds & FPKG_REF_APP))
@@ -335,15 +334,16 @@ char* ostree_resolve_install_request(const char* request, unsigned kinds) {
 	// default: `flatpak install org.freedesktop.Sdk` finds the runtime).
 	unsigned spelled = ref_kind_prefix(request);
 
-	if (spelled != 0)
-		kinds = spelled;
+	if (spelled != 0) kinds = spelled;
 	if (kinds == 0) kinds = FPKG_REF_APP | FPKG_REF_RUNTIME;
 
 	if (ref_parse(request, &r) != 0) {
-		fpkg_errorf("invalid ref '%s' (want [remote:]id[/arch][//branch]; "
-			    "each part is letters, digits, '.', '-' or '_', with no "
-			    "leading dot or dash and no '..')",
-			    request);
+		fpkg_errorf(
+			"invalid ref '%s' (want [remote:]id[/arch][//branch]; "
+			"each part is letters, digits, '.', '-' or '_', with "
+			"no "
+			"leading dot or dash and no '..')",
+			request);
 		return NULL;
 	}
 	named_remote = r.remote != NULL;
@@ -368,8 +368,8 @@ char* ostree_resolve_install_request(const char* request, unsigned kinds) {
 			r.branch = xstrdup("stable");
 		}
 	}
-	if (resolve_install_ref(remote, kinds, &r, &kind, &unused,
-				&nunused) != 0) {
+	if (resolve_install_ref(remote, kinds, &r, &kind, &unused, &nunused) !=
+	    0) {
 		ref_free(&r);
 		free(remote);
 		return NULL;
@@ -386,8 +386,7 @@ char* ostree_resolve_install_request(const char* request, unsigned kinds) {
 			out = NULL;
 	} else {
 		if (asprintf(&out, "%s%s%s/%s//%s", named_remote ? remote : "",
-			     named_remote ? ":" : "", kind, r.id,
-			     r.branch) < 0)
+			     named_remote ? ":" : "", kind, r.id, r.branch) < 0)
 			out = NULL;
 	}
 	ref_free(&r);
@@ -542,7 +541,7 @@ void changeset_show_full(const flatpkg_changeset_t* cs, const char* remote) {
 		CH_COLS,
 	};
 	const char* headers[CH_COLS] = {
-		[CH_ID] = "ID",	      [CH_ARCH] = "Arch",
+		[CH_ID] = "ID",		[CH_ARCH] = "Arch",
 		[CH_BRANCH] = "Branch", [CH_OP] = "Operation",
 		[CH_REMOTE] = "Remote",
 	};
@@ -598,8 +597,7 @@ void changeset_show_full(const flatpkg_changeset_t* cs, const char* remote) {
 
 		rows[nr] = &cells[nr * CH_COLS];
 		cells[nr * CH_COLS + CH_ID] = xstrdup(r.id);
-		cells[nr * CH_COLS + CH_ARCH] =
-			xstrdup(r.arch ? r.arch : "");
+		cells[nr * CH_COLS + CH_ARCH] = xstrdup(r.arch ? r.arch : "");
 		cells[nr * CH_COLS + CH_BRANCH] =
 			xstrdup(r.branch ? r.branch : "");
 		cells[nr * CH_COLS + CH_OP] = xstrdup(op);
@@ -613,8 +611,9 @@ void changeset_show_full(const flatpkg_changeset_t* cs, const char* remote) {
 				if (origin[0] != '\0') rowremote = origin;
 			}
 			// A dependency row is planned from metadata, not from a
-			// request: ask which remote actually carries the ref instead
-			// of leaving the column empty for anything but explicit rows.
+			// request: ask which remote actually carries the ref
+			// instead of leaving the column empty for anything but
+			// explicit rows.
 			if (rowremote == NULL || *rowremote == '\0') {
 				char* r = remote_for_ref(remote, c->ref);
 
@@ -750,8 +749,8 @@ int remote_info_ref(const char* remote, const char* request, bool app,
 	}
 	if (ref_parse(request, &r) != 0) return -1;
 	if (r.branch == NULL) r.branch = xstrdup("stable");
-	if (resolve_install_ref(remote, kinds, &r, &kind, &srefs,
-				&nsrefs) != 0) {
+	if (resolve_install_ref(remote, kinds, &r, &kind, &srefs, &nsrefs) !=
+	    0) {
 		ref_free(&r);
 		return -1;
 	}
@@ -890,8 +889,8 @@ static int parse_metadata_text(const char* body, fp_metadata_t* out) {
 		fpkg_errorf("mkstemp: %s", strerror(errno));
 		return -1;
 	}
-	// A short write would parse a truncated metadata: the plan would then miss
-	// the keys past the cut, or read a half-written value.
+	// A short write would parse a truncated metadata: the plan would then
+	// miss the keys past the cut, or read a half-written value.
 	{
 		const char* p = body;
 		size_t left = strlen(body);
@@ -998,10 +997,9 @@ static void ref_set_add(fpkg_ref_t** set, size_t* n, const char* id,
 	(*n)++;
 }
 void related_refs_for_metadata(const fp_metadata_t* meta,
-				      const char* parent_branch,
-				      const char* arch, char** srefs,
-				      size_t nsrefs, fpkg_ref_t** out,
-				      size_t* nout) {
+			       const char* parent_branch, const char* arch,
+			       char** srefs, size_t nsrefs, fpkg_ref_t** out,
+			       size_t* nout) {
 	*out = NULL;
 	*nout = 0;
 	for (size_t i = 0; i < meta->next_groups; i++) {
@@ -1115,9 +1113,9 @@ char** ostree_missing_deps(const char* ref, bool full, size_t* n_out) {
 	for (size_t g = 0; g < meta.next_groups && !gap; g++) {
 		const fp_ext_group_t* grp = &meta.ext_groups[g];
 		if (!grp->id || !*grp->id) continue;
-		// A runtime's own groups are often optional or unpublished, which would
-		// send every solve to the remote for nothing: a full repair is where
-		// those are resolved.
+		// A runtime's own groups are often optional or unpublished,
+		// which would send every solve to the remote for nothing: a
+		// full repair is where those are resolved.
 		if (!full && strcmp(type, "app") != 0) continue;
 		bool open = grp->subdirectories || grp->versions.count > 1;
 		if (open) {
@@ -1248,8 +1246,7 @@ static size_t expand_one_runtime(flatpkg_changeset_t* cs, const char* remote,
 	// The lookup wants the kind word: `remote_has_ref` matches a summary's
 	// `runtime/<id>/<arch>/<branch>` against a full ref.
 	char* use_remote =
-		ir.remote ? xstrdup(ir.remote)
-			  : remote_for_ref(remote, refstr);
+		ir.remote ? xstrdup(ir.remote) : remote_for_ref(remote, refstr);
 	fp_metadata_t rmeta;
 	if (use_remote == NULL ||
 	    remote_ref_metadata(use_remote, refstr, &rmeta) != 0) {
@@ -1274,13 +1271,13 @@ static size_t expand_one_runtime(flatpkg_changeset_t* cs, const char* remote,
 		char plain[512], eref[640];
 		char full[512];
 
-		snprintf(plain, sizeof(plain), "extension/%s/%s/%s",
-			 refs[k].id, refs[k].arch,
-			 refs[k].branch ? refs[k].branch : "");
-		// A runtime's extensions live on the remote that has the runtime,
-		// which is often not the app's remote: an app from a small repo can
-		// declare a GNOME runtime whose GL layer is on flathub.  Spell the
-		// remote on the row so the prefetch and the pull both use it.
+		snprintf(plain, sizeof(plain), "extension/%s/%s/%s", refs[k].id,
+			 refs[k].arch, refs[k].branch ? refs[k].branch : "");
+		// A runtime's extensions live on the remote that has the
+		// runtime, which is often not the app's remote: an app from a
+		// small repo can declare a GNOME runtime whose GL layer is on
+		// flathub.  Spell the remote on the row so the prefetch and the
+		// pull both use it.
 		snprintf(full, sizeof(full), "%s/%s/%s/%s", "runtime",
 			 refs[k].id, refs[k].arch,
 			 refs[k].branch ? refs[k].branch : "");
@@ -1331,22 +1328,24 @@ static int install_req_prepare(const char* request, flatpkg_dep_kind_t kind,
 	out->kind = kind;
 	out->is_runtime = kind == FLATPKG_DEP_KIND_RUNTIME;
 	out->is_ext = kind == FLATPKG_DEP_KIND_EXTENSION;
-	out->dep_type =
-		out->is_ext ? "extension" : out->is_runtime ? "runtime" : "app";
+	out->dep_type = out->is_ext	  ? "extension"
+			: out->is_runtime ? "runtime"
+					  : "app";
 
 	if (ref_parse(request, &out->ref) != 0) {
-		fpkg_errorf("invalid ref '%s' (want [remote:]id[/arch][//branch]; "
-			    "each part is letters, digits, '.', '-' or '_', with no "
-			    "leading dot or dash and no '..')",
-			    request);
+		fpkg_errorf(
+			"invalid ref '%s' (want [remote:]id[/arch][//branch]; "
+			"each part is letters, digits, '.', '-' or '_', with "
+			"no "
+			"leading dot or dash and no '..')",
+			request);
 		return 1;
 	}
 	fpkg_ref_t* r = &out->ref;
 
 	// A runtime/extension may have no remote or branch in the ref: fall
 	// back to the first configured remote and its default branch.
-	if (r->remote)
-		out->remote = xstrdup(r->remote);
+	if (r->remote) out->remote = xstrdup(r->remote);
 	else {
 		out->remote = first_remote();
 		if (!out->remote) {
@@ -1393,10 +1392,11 @@ static int install_req_prepare(const char* request, flatpkg_dep_kind_t kind,
 	// the remote and a partial match confirmed before anything happens;
 	// a plan nested in another one has nothing to look up.
 	if (!out->is_ext && !flatpkg_txn_active()) {
-		bool partial =
-			strchr(r->id, '.') == NULL && strchr(r->id, '/') == NULL;
-		// A complete id that is already installed needs no lookup: the answer
-		// is "already installed", and asking the remote costs seconds.
+		bool partial = strchr(r->id, '.') == NULL &&
+			       strchr(r->id, '/') == NULL;
+		// A complete id that is already installed needs no lookup: the
+		// answer is "already installed", and asking the remote costs
+		// seconds.
 		bool have = !partial && (deploy_exists("app", r->id) ||
 					 deploy_exists("runtime", r->id));
 		if ((partial || !had_branch) && !have) {
@@ -1458,21 +1458,26 @@ static int install_req_prepare(const char* request, flatpkg_dep_kind_t kind,
 					flatpak_ref_header(refstr, refhdr,
 							   sizeof(refhdr));
 					if (!remote_name_valid(out->remote)) {
-						fpkg_errorf("refusing an "
-							    "invalid remote name "
-							    "'%s'",
-							    out->remote
-								    ? out->remote
-								    : "");
+						fpkg_errorf(
+							"refusing an "
+							"invalid remote name "
+							"'%s'",
+							out->remote
+								? out->remote
+								: "");
 						fpkg_span_end(&phase_meta);
 						install_req_free(out);
 						return 1;
 					}
-					char* argv[] = {
-						"ostree", "pull",
-						"--disable-fsync", repo_arg,
-						refhdr, "--", out->remote,
-						refstr, NULL};
+					char* argv[] = {"ostree",
+							"pull",
+							"--disable-fsync",
+							repo_arg,
+							refhdr,
+							"--",
+							out->remote,
+							refstr,
+							NULL};
 					tool_res_t res;
 					if (ostree_run(argv, &res) != 0 ||
 					    res.rc != 0) {
@@ -1502,9 +1507,10 @@ static int install_req_prepare(const char* request, flatpkg_dep_kind_t kind,
 					install_req_free(out);
 					return 1;
 				}
-			} else if (tool_pull_metadata(out->remote, refstr) != 0 ||
-				   read_remote_metadata(mcommit,
-							&out->meta) != 0) {
+			} else if (tool_pull_metadata(out->remote, refstr) !=
+					   0 ||
+				   read_remote_metadata(mcommit, &out->meta) !=
+					   0) {
 				fpkg_errorf("cannot read the metadata of %s",
 					    refstr);
 				fpkg_span_end(&phase_meta);
@@ -1519,7 +1525,8 @@ static int install_req_prepare(const char* request, flatpkg_dep_kind_t kind,
 // Does the changeset already carry a row for this id? A request the
 // solver kept gets a NOOP row so the one table names it; one it
 // planned gets no second row.
-static bool changeset_has_ref_id(const flatpkg_changeset_t* cs, const char* id) {
+static bool changeset_has_ref_id(const flatpkg_changeset_t* cs,
+				 const char* id) {
 	assert(cs != NULL);
 	assert(id != NULL);
 	for (size_t i = 0; i < cs->count; i++) {
@@ -1554,8 +1561,8 @@ static bool extension_row_installs(flatpkg_changeset_t* cs, const char* id,
 	return false;
 }
 
-static void install_req_add_row(flatpkg_changeset_t* cs,
-				const install_req_t* q, bool reinstall) {
+static void install_req_add_row(flatpkg_changeset_t* cs, const install_req_t* q,
+				bool reinstall) {
 	assert(cs != NULL);
 	assert(q != NULL);
 	char nref[640];
@@ -1587,9 +1594,9 @@ static void install_req_add_row(flatpkg_changeset_t* cs,
 		return;
 	}
 	if (changeset_has_ref_id(cs, q->ref.id)) {
-		// The solver left a KEEP row for this id with a remote-less ref.
-		// The request names the remote; put it on the row so the prefetch
-		// does not fall back to first_remote().
+		// The solver left a KEEP row for this id with a remote-less
+		// ref. The request names the remote; put it on the row so the
+		// prefetch does not fall back to first_remote().
 		for (size_t i = 0; i < cs->count; i++) {
 			fpkg_ref_t existing;
 
@@ -1605,8 +1612,7 @@ static void install_req_add_row(flatpkg_changeset_t* cs,
 		changeset_set_row_remote(cs, nref, rowremote);
 		return;
 	}
-	if (reinstall)
-		changeset_add_reinstall(cs, nref);
+	if (reinstall) changeset_add_reinstall(cs, nref);
 	else
 		changeset_add_noop(cs, nref);
 	changeset_set_row_remote(cs, nref, rowremote);
@@ -1637,7 +1643,9 @@ static const char* plan_meta_text(const char* ref) {
 			return g_plan_meta[i].text;
 	return NULL;
 }
-const char* ostree_plan_meta_get(const char* ref) { return plan_meta_text(ref); }
+const char* ostree_plan_meta_get(const char* ref) {
+	return plan_meta_text(ref);
+}
 const char* ostree_plan_meta_find(const char* id) {
 	for (size_t i = 0; i < g_nplan_meta; i++)
 		if (g_plan_meta[i].text != NULL &&
@@ -1704,8 +1712,9 @@ int ostree_plan_install(const char** requests, const char* const* commits,
 	// its extension groups are published on that branch.
 	for (size_t i = 0; i < n; i++) {
 		expand_runtime_extensions(&out->cs, reqs[i].remote);
-		// The app's own runtime may already be installed; its extensions
-		// still have to be there, and only its metadata says which.
+		// The app's own runtime may already be installed; its
+		// extensions still have to be there, and only its metadata says
+		// which.
 		if (!reqs[i].is_runtime && !reqs[i].is_ext)
 			expand_one_runtime(&out->cs, reqs[i].remote,
 					   reqs[i].meta.runtime_ref);
@@ -1767,9 +1776,10 @@ int ostree_plan_remove(const char** refs, size_t nrefs, bool rdepends,
 				world_dep_del(&out->world, r.id);
 				ref_full(&r, "app", wfull, sizeof(wfull));
 				world_dep_del(&out->world, wfull);
-				fpkg_okf("%s removed from the world (it was not "
-					 "installed)",
-					 r.id);
+				fpkg_okf(
+					"%s removed from the world (it was not "
+					"installed)",
+					r.id);
 				ref_free(&r);
 				continue;
 			}
@@ -1854,7 +1864,8 @@ static void uninstall_collect_reverse_deps(const char* ref_id,
 		const char* dep_id = entries[i]->id;
 		const char* kind = entries[i]->kind;
 		if (!dep_id || !*dep_id || !kind || !*kind) continue;
-		// Skip the ref we are removing: it cannot be its own reverse dep.
+		// Skip the ref we are removing: it cannot be its own reverse
+		// dep.
 		if (strcmp(dep_id, ref_id) == 0) continue;
 		// Deduplicate: the same package may be reached through multiple
 		// dependency chains; only record it once.
@@ -1867,8 +1878,8 @@ static void uninstall_collect_reverse_deps(const char* ref_id,
 		}
 		if (already) continue;
 
-		// store_list_all returns bare ids, so parse the path from the store
-		// layout instead of sscanf'ing the name.
+		// store_list_all returns bare ids, so parse the path from the
+		// store layout instead of sscanf'ing the name.
 		char active_path[PATH_MAX];
 		if (find_active_dir(store_root(), kind, dep_id, active_path,
 				    sizeof(active_path)) != 0)

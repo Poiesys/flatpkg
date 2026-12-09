@@ -145,11 +145,11 @@ static bool dict_lookup(DBusMessageIter* entry, const char** key,
 static bool variant_is(DBusMessageIter* var, int type, DBusMessageIter* out) {
 	assert(var != NULL);
 	assert(out != NULL);
-	if (dbus_message_iter_get_arg_type(var) != DBUS_TYPE_VARIANT) return false;
+	if (dbus_message_iter_get_arg_type(var) != DBUS_TYPE_VARIANT)
+		return false;
 	dbus_message_iter_recurse(var, out);
 	return dbus_message_iter_get_arg_type(out) == type;
 }
-
 
 static const char* flatpkg_bin_path(char* buf, size_t n) {
 	if (portal_argv0[0] && strchr(portal_argv0, '/')) {
@@ -424,8 +424,9 @@ static DBusHandlerResult handle_message(DBusConnection* conn, DBusMessage* msg,
 
 static long long now_ms(void) { return (long long)(fpkg_mono_ns() / 1000000); }
 
-// While handle_spawn() polls it must not dispatch (a nested Spawn would re-enter
-// the poll), but it must answer flatpak-spawn's read-only `version` query.
+// While handle_spawn() polls it must not dispatch (a nested Spawn would
+// re-enter the poll), but it must answer flatpak-spawn's read-only `version`
+// query.
 static void serve_queries_during_spawn(DBusConnection* conn) {
 	for (;;) {
 		DBusMessage* msg = dbus_connection_borrow_message(conn);
@@ -500,8 +501,8 @@ static void spawn_make_nonce(char* out, size_t n, DBusMessage* msg) {
 
 // Build the re-exec argv in one pass; the nonce must be in the request
 // frame.  Every entry is malloc'd (free_strv must not touch a literal).
-static char** spawn_build_run(const char* bin, const char* app_id,
-			      char** argv, char** envs, dbus_uint32_t flags,
+static char** spawn_build_run(const char* bin, const char* app_id, char** argv,
+			      char** envs, dbus_uint32_t flags,
 			      const char* nonce) {
 	size_t nargs = 0;
 
@@ -541,8 +542,8 @@ static void spawn_child_exec(const char* bin, char** run, const int* fd_map) {
 			close(fd_map[i]);
 		}
 		if (i >= 3 && k + 8 < sizeof(keep))
-			k += (size_t)snprintf(keep + k, sizeof(keep) - k, "%s%d",
-					      k ? "," : "", i);
+			k += (size_t)snprintf(keep + k, sizeof(keep) - k,
+					      "%s%d", k ? "," : "", i);
 	}
 	close_unforwarded_fds(keep);
 	if (k > 0) setenv("FLATPKG_FORWARD_FDS", keep, 1);
@@ -576,7 +577,8 @@ static void spawn_discard_child(pid_t child) {
 }
 
 // One new instance dir: true when it names this app, carries this spawn's nonce
-// and has a pid file. A candidate that never gets there is reported, since the reply waits for it.
+// and has a pid file. A candidate that never gets there is reported, since the
+// reply waits for it.
 static bool spawn_candidate_matches(const char* base, const char* id,
 				    const char* app_id, const char* nonce,
 				    long long deadline) {
@@ -601,8 +603,8 @@ static bool spawn_candidate_matches(const char* base, const char* id,
 					char nb[160];
 					if (fgets(nb, sizeof(nb), nf)) {
 						nb[strcspn(nb, "\r\n")] = '\0';
-						nonce_ok =
-							(strcmp(nb, nonce) == 0);
+						nonce_ok = (strcmp(nb, nonce) ==
+							    0);
 					}
 					fclose(nf);
 				}
@@ -612,15 +614,15 @@ static bool spawn_candidate_matches(const char* base, const char* id,
 					long p = 0;
 					long long pd = now_ms() + 1000;
 
-					snprintf(pidf, sizeof(pidf), "%s/%s/pid",
-						 base, id);
+					snprintf(pidf, sizeof(pidf),
+						 "%s/%s/pid", base, id);
 					if (pd > cand_deadline)
 						pd = cand_deadline;
 					while (now_ms() < pd) {
 						FILE* pf = fopen(pidf, "r");
 						if (pf) {
-							if (fscanf(pf, "%ld", &p) ==
-								    1 &&
+							if (fscanf(pf, "%ld",
+								   &p) == 1 &&
 							    p > 0) {
 								fclose(pf);
 								matched = true;
@@ -735,8 +737,9 @@ static void handle_spawn(DBusConnection* conn, DBusMessage* msg) {
 		return;
 	}
 
-	// The table must have room before the fork: otherwise the caller gets a pid it
-	// could never SpawnSignal or hear SpawnExited for, behind a reply that says ok.
+	// The table must have room before the fork: otherwise the caller gets a
+	// pid it could never SpawnSignal or hear SpawnExited for, behind a
+	// reply that says ok.
 	if (nchildren >= MAX_SPAWN_CHILDREN) {
 		fpkg_warnf("spawn from %s: %d children already tracked,"
 			   " refusing rather than returning a pid that could"
@@ -766,8 +769,8 @@ static void handle_spawn(DBusConnection* conn, DBusMessage* msg) {
 	free_strv(argv);
 	free_strv(envs);
 
-	// The room was checked before the fork; if it is somehow full the child is
-	// running, so kill it rather than return an untrackable pid.
+	// The room was checked before the fork; if it is somehow full the child
+	// is running, so kill it rather than return an untrackable pid.
 	if (nchildren < MAX_SPAWN_CHILDREN) {
 		spawn_track_child(child, sender, flags);
 	} else {
@@ -1491,8 +1494,8 @@ static void fc_parse_filters(DBusMessageIter* arr, char*** filters,
 			char* spec = malloc(need);
 
 			if (spec != NULL) {
-				snprintf(spec, need, "%s | %s",
-					 nm ? nm : "", acc ? acc : "*");
+				snprintf(spec, need, "%s | %s", nm ? nm : "",
+					 acc ? acc : "*");
 				char** g = realloc(*filters,
 						   (*nfilters + 1) *
 							   sizeof(char*));
@@ -1699,8 +1702,7 @@ static void fc_reap(DBusConnection* conn) {
 					break;
 				}
 				if (n == 0) break;
-				if (blen + (size_t)n + 1 > 1024 * 1024)
-					break;
+				if (blen + (size_t)n + 1 > 1024 * 1024) break;
 				if (blen + (size_t)n + 1 > bcap) {
 					size_t nc = bcap != 0 ? bcap * 2 : 8192;
 					char* nb;
@@ -2095,7 +2097,8 @@ static void handle_settings_read(DBusConnection* conn, DBusMessage* msg,
 						appearance_value(akeys[ak]);
 
 					if (!av) continue;
-					dict_add_settings(&inner, akeys[ak], av);
+					dict_add_settings(&inner, akeys[ak],
+							  av);
 					g_variant_unref(av);
 				}
 				dbus_message_iter_close_container(&e1, &inner);
@@ -2364,8 +2367,7 @@ static void sweep_stale_instances(void) {
 int portal_main(void) {
 	const char* argv0 = cli_argv0();
 
-	if (argv0[0])
-		snprintf(portal_argv0, sizeof(portal_argv0), "%s", argv0);
+	if (argv0[0]) snprintf(portal_argv0, sizeof(portal_argv0), "%s", argv0);
 
 	DBusError err;
 	dbus_error_init(&err);

@@ -45,14 +45,16 @@ static int expect_frames(int want, const char* const* expected) {
 			rc = bus_next(buf, sizeof(buf), &len, &type);
 			if (rc == 0) break;
 			if (rc == -2) {
-				fprintf(stderr, "bus closed before frame %d\n", i);
+				fprintf(stderr, "bus closed before frame %d\n",
+					i);
 				return -1;
 			}
 			// -1 is "nothing right now"; the broker may not have
 			// answered yet.
 			struct pollfd p = {bus_worker_fd(), POLLIN, 0};
 			if (poll(&p, 1, 2000) <= 0) {
-				fprintf(stderr, "timeout waiting frame %d\n", i);
+				fprintf(stderr, "timeout waiting frame %d\n",
+					i);
 				return -1;
 			}
 		}
@@ -87,12 +89,11 @@ static int wait_subscribed(void) { return wait_type(BUS_SUBSCRIBED); }
 
 static void wait_byte(int fd) {
 	char c;
-	while (read(fd, &c, 1) < 0 && errno == EINTR) {}
+	while (read(fd, &c, 1) < 0 && errno == EINTR) {
+	}
 }
 
-static void write_byte(int fd) {
-	(void)write(fd, "x", 1);
-}
+static void write_byte(int fd) { (void)write(fd, "x", 1); }
 
 // ---- live fan-out ----------------------------------------------------------
 
@@ -101,8 +102,8 @@ static void test_live(void) {
 	pid_t pa, pb, broker;
 
 	if (socketpair(AF_UNIX, SOCK_DGRAM, 0, a) != 0 ||
-	    socketpair(AF_UNIX, SOCK_DGRAM, 0, b) != 0 ||
-	    pipe(ready) != 0 || pipe(go) != 0)
+	    socketpair(AF_UNIX, SOCK_DGRAM, 0, b) != 0 || pipe(ready) != 0 ||
+	    pipe(go) != 0)
 		exit(2);
 
 	pb = fork();
@@ -131,7 +132,8 @@ static void test_live(void) {
 		close(ready[1]);
 		close(go[1]);
 		bus_worker_init(a[1]);
-		// Publish only once the subscriber is in, or the frames are lost.
+		// Publish only once the subscriber is in, or the frames are
+		// lost.
 		if (read(go[0], &c, 1) != 1) _exit(3);
 		(void)bus_publish("t", "one", 3);
 		(void)bus_publish("t", "two", 3);
@@ -175,8 +177,8 @@ static void test_snapshot(void) {
 	pid_t pa, pb, broker;
 
 	if (socketpair(AF_UNIX, SOCK_DGRAM, 0, a) != 0 ||
-	    socketpair(AF_UNIX, SOCK_DGRAM, 0, b) != 0 ||
-	    pipe(ready) != 0 || pipe(go) != 0)
+	    socketpair(AF_UNIX, SOCK_DGRAM, 0, b) != 0 || pipe(ready) != 0 ||
+	    pipe(go) != 0)
 		exit(2);
 	pb = fork();
 	if (pb == 0) {
@@ -229,7 +231,8 @@ static void test_snapshot(void) {
 	write_byte(go[1]);
 	int st;
 	waitpid(pb, &st, 0);
-	if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) note("late-subscriber snapshot");
+	if (!WIFEXITED(st) || WEXITSTATUS(st) != 0)
+		note("late-subscriber snapshot");
 	waitpid(pa, &st, 0);
 	// broker_loop() is the daemon's loop, not a test fixture: stop it
 	// rather than wait for it to decide it is done.
@@ -289,14 +292,14 @@ static void test_cancel(void) {
 	close(b[1]);
 	int st;
 	waitpid(pa, &st, 0);
-	if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) note("cancel did not reach the owner");
+	if (!WIFEXITED(st) || WEXITSTATUS(st) != 0)
+		note("cancel did not reach the owner");
 	waitpid(pb, &st, 0);
 	// broker_loop() is the daemon's loop, not a test fixture: stop it
 	// rather than wait for it to decide it is done.
 	(void)kill(broker, SIGKILL);
 	waitpid(broker, &st, 0);
 }
-
 
 // ---- authorization --------------------------------------------------------
 // The op id is broadcast and the cancel and the per-op subscription both name
@@ -372,8 +375,7 @@ static void test_firehose_scope(void) {
 
 	if (socketpair(AF_UNIX, SOCK_DGRAM, 0, p) != 0 ||
 	    socketpair(AF_UNIX, SOCK_DGRAM, 0, same) != 0 ||
-	    socketpair(AF_UNIX, SOCK_DGRAM, 0, other) != 0 ||
-	    pipe(ready) != 0)
+	    socketpair(AF_UNIX, SOCK_DGRAM, 0, other) != 0 || pipe(ready) != 0)
 		exit(2);
 	theirs = fork();
 	if (theirs == 0) {
@@ -388,8 +390,7 @@ static void test_firehose_scope(void) {
 		close(other[0]);
 		close(ready[0]);
 		bus_worker_init(other[1]);
-		if (bus_subscribe("op") != 0 ||
-		    wait_subscribed() != 0)
+		if (bus_subscribe("op") != 0 || wait_subscribed() != 0)
 			_exit(3);
 		write_byte(ready[1]);
 		usleep(1200000);
@@ -406,8 +407,7 @@ static void test_firehose_scope(void) {
 		close(same[0]);
 		close(ready[0]);
 		bus_worker_init(same[1]);
-		if (bus_subscribe("op") != 0 ||
-		    wait_subscribed() != 0)
+		if (bus_subscribe("op") != 0 || wait_subscribed() != 0)
 			_exit(3);
 		write_byte(ready[1]);
 		_exit(wait_type(BUS_FORWARD) == 0 ? 0 : 1);
@@ -463,7 +463,6 @@ static void test_firehose_scope(void) {
 	waitpid(broker, &st, 0);
 }
 
-
 // ---- instance scope -------------------------------------------------------
 // `instance/<app>` names someone's running app, so its live frames and its
 // snapshot reach the uid that published them (and root), nobody else.
@@ -477,9 +476,8 @@ static void test_instance_scope(void) {
 	    socketpair(AF_UNIX, SOCK_DGRAM, 0, same) != 0 ||
 	    socketpair(AF_UNIX, SOCK_DGRAM, 0, other) != 0 ||
 	    socketpair(AF_UNIX, SOCK_DGRAM, 0, late) != 0 ||
-	    socketpair(AF_UNIX, SOCK_DGRAM, 0, out) != 0 ||
-	    pipe(ready) != 0 || pipe(sig1) != 0 || pipe(sig2) != 0 ||
-	    pipe(go) != 0)
+	    socketpair(AF_UNIX, SOCK_DGRAM, 0, out) != 0 || pipe(ready) != 0 ||
+	    pipe(sig1) != 0 || pipe(sig2) != 0 || pipe(go) != 0)
 		exit(2);
 
 	// A uid-2 subscriber that was there before the publish sees nothing.
@@ -489,15 +487,22 @@ static void test_instance_scope(void) {
 		size_t len;
 		uint32_t type;
 
-		close(p[0]); close(p[1]);
-		close(same[0]); close(same[1]);
+		close(p[0]);
+		close(p[1]);
+		close(same[0]);
+		close(same[1]);
 		close(other[0]);
-		close(late[0]); close(late[1]);
-		close(out[0]); close(out[1]);
+		close(late[0]);
+		close(late[1]);
+		close(out[0]);
+		close(out[1]);
 		close(ready[0]);
-		close(sig1[0]); close(sig1[1]);
-		close(sig2[0]); close(sig2[1]);
-		close(go[0]); close(go[1]);
+		close(sig1[0]);
+		close(sig1[1]);
+		close(sig2[0]);
+		close(sig2[1]);
+		close(go[0]);
+		close(go[1]);
 		bus_worker_init(other[1]);
 		if (bus_subscribe(topic) != 0 || wait_subscribed() != 0)
 			_exit(3);
@@ -510,14 +515,22 @@ static void test_instance_scope(void) {
 	later = fork();
 	if (later == 0) {
 		char b;
-		close(p[0]); close(p[1]);
-		close(same[0]); close(same[1]);
-		close(other[0]); close(other[1]);
+		close(p[0]);
+		close(p[1]);
+		close(same[0]);
+		close(same[1]);
+		close(other[0]);
+		close(other[1]);
 		close(late[0]);
-		close(out[0]); close(out[1]);
-		close(ready[0]); close(ready[1]);
-		close(sig1[1]); close(sig2[0]); close(sig2[1]);
-		close(go[0]); close(go[1]);
+		close(out[0]);
+		close(out[1]);
+		close(ready[0]);
+		close(ready[1]);
+		close(sig1[1]);
+		close(sig2[0]);
+		close(sig2[1]);
+		close(go[0]);
+		close(go[1]);
 		bus_worker_init(late[1]);
 		if (read(sig1[0], &b, 1) != 1) _exit(3);
 		if (bus_subscribe(topic) != 0) _exit(3);
@@ -527,14 +540,22 @@ static void test_instance_scope(void) {
 	lateother = fork();
 	if (lateother == 0) {
 		char b;
-		close(p[0]); close(p[1]);
-		close(same[0]); close(same[1]);
-		close(other[0]); close(other[1]);
-		close(late[0]); close(late[1]);
+		close(p[0]);
+		close(p[1]);
+		close(same[0]);
+		close(same[1]);
+		close(other[0]);
+		close(other[1]);
+		close(late[0]);
+		close(late[1]);
 		close(out[0]);
-		close(ready[0]); close(ready[1]);
-		close(sig1[0]); close(sig1[1]); close(sig2[1]);
-		close(go[0]); close(go[1]);
+		close(ready[0]);
+		close(ready[1]);
+		close(sig1[0]);
+		close(sig1[1]);
+		close(sig2[1]);
+		close(go[0]);
+		close(go[1]);
 		bus_worker_init(out[1]);
 		if (read(sig2[0], &b, 1) != 1) _exit(3);
 		if (bus_subscribe(topic) != 0) _exit(3);
@@ -543,15 +564,22 @@ static void test_instance_scope(void) {
 	}
 	mine = fork();
 	if (mine == 0) {
-		close(p[0]); close(p[1]);
+		close(p[0]);
+		close(p[1]);
 		close(same[0]);
-		close(other[0]); close(other[1]);
-		close(late[0]); close(late[1]);
-		close(out[0]); close(out[1]);
+		close(other[0]);
+		close(other[1]);
+		close(late[0]);
+		close(late[1]);
+		close(out[0]);
+		close(out[1]);
 		close(ready[0]);
-		close(sig1[0]); close(sig1[1]);
-		close(sig2[0]); close(sig2[1]);
-		close(go[0]); close(go[1]);
+		close(sig1[0]);
+		close(sig1[1]);
+		close(sig2[0]);
+		close(sig2[1]);
+		close(go[0]);
+		close(go[1]);
 		bus_worker_init(same[1]);
 		if (bus_subscribe(topic) != 0 || wait_subscribed() != 0)
 			_exit(3);
@@ -561,12 +589,18 @@ static void test_instance_scope(void) {
 	pub = fork();
 	if (pub == 0) {
 		close(p[0]);
-		close(same[0]); close(same[1]);
-		close(other[0]); close(other[1]);
-		close(late[0]); close(late[1]);
-		close(out[0]); close(out[1]);
-		close(ready[0]); close(ready[1]);
-		close(sig1[0]); close(sig2[0]);
+		close(same[0]);
+		close(same[1]);
+		close(other[0]);
+		close(other[1]);
+		close(late[0]);
+		close(late[1]);
+		close(out[0]);
+		close(out[1]);
+		close(ready[0]);
+		close(ready[1]);
+		close(sig1[0]);
+		close(sig2[0]);
 		char b;
 
 		bus_worker_init(p[1]);
@@ -587,10 +621,14 @@ static void test_instance_scope(void) {
 		close(other[1]);
 		close(late[1]);
 		close(out[1]);
-		close(ready[0]); close(ready[1]);
-		close(sig1[0]); close(sig1[1]);
-		close(sig2[0]); close(sig2[1]);
-		close(go[0]); close(go[1]);
+		close(ready[0]);
+		close(ready[1]);
+		close(sig1[0]);
+		close(sig1[1]);
+		close(sig2[0]);
+		close(sig2[1]);
+		close(go[0]);
+		close(go[1]);
 		(void)broker_add(p[0], pub, 1);
 		(void)broker_add(same[0], mine, 1);
 		(void)broker_add(other[0], theirs, 2);
@@ -598,13 +636,21 @@ static void test_instance_scope(void) {
 		(void)broker_add(out[0], lateother, 2);
 		broker_loop();
 	}
-	close(p[0]); close(p[1]);
-	close(same[0]); close(same[1]);
-	close(other[0]); close(other[1]);
-	close(late[0]); close(late[1]);
-	close(out[0]); close(out[1]);
-	close(ready[1]); close(sig1[1]); close(sig2[1]);
-	close(sig1[0]); close(sig2[0]);
+	close(p[0]);
+	close(p[1]);
+	close(same[0]);
+	close(same[1]);
+	close(other[0]);
+	close(other[1]);
+	close(late[0]);
+	close(late[1]);
+	close(out[0]);
+	close(out[1]);
+	close(ready[1]);
+	close(sig1[1]);
+	close(sig2[1]);
+	close(sig1[0]);
+	close(sig2[0]);
 	close(go[0]);
 	wait_byte(ready[0]);
 	wait_byte(ready[0]);
@@ -649,8 +695,10 @@ int main(void) {
 	test_firehose_scope();
 	test_instance_scope();
 	if (fail) return 1;
-	printf("PASS: the event bus routes live frames, replays a snapshot to a\n"
-	       "      late subscriber, delivers cancel to the operation's owner,\n"
+	printf("PASS: the event bus routes live frames, replays a snapshot to "
+	       "a\n"
+	       "      late subscriber, delivers cancel to the operation's "
+	       "owner,\n"
 	       "      and refuses another user's operation and its frames\n");
 	return 0;
 }

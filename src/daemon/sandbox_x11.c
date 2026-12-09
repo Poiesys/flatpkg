@@ -49,8 +49,8 @@ static bool xauth_read_file(const char* path, unsigned char** out,
 		}
 		ssize_t n = read(fd, buf + len, cap - len);
 
-		// A signal during the read used to fail the whole staging, and an
-		// app without its Xauthority is the "Authorization required"
+		// A signal during the read used to fail the whole staging, and
+		// an app without its Xauthority is the "Authorization required"
 		// failure x11-fallback.sh exists to catch.
 		if (n < 0 && errno == EINTR) continue;
 		if (n < 0) {
@@ -78,7 +78,7 @@ static bool xauth_read_file(const char* path, unsigned char** out,
 }
 
 bool sandbox_xauth_write_filtered(const char* root, const char* app_id,
-				 const char* home, uid_t uid, gid_t gid) {
+				  const char* home, uid_t uid, gid_t gid) {
 	assert(root != NULL);
 	assert(app_id != NULL);
 	if (home == NULL || *home == '\0') {
@@ -206,7 +206,7 @@ bool sandbox_xauth_write_filtered(const char* root, const char* app_id,
 		if (!recs[i].keep) continue;
 		if (!recs[i].rewrite) {
 			if (!fpkg_write_all(out, buf + recs[i].start,
-				       recs[i].len)) {
+					    recs[i].len)) {
 				wrote = false;
 				break;
 			}
@@ -243,8 +243,7 @@ bool sandbox_xauth_write_filtered(const char* root, const char* app_id,
 		return false;
 	}
 	if (rename(tmp, dst) != 0) {
-		fpkg_warnf("xauth: cannot rename %s: %s", tmp,
-			   strerror(errno));
+		fpkg_warnf("xauth: cannot rename %s: %s", tmp, strerror(errno));
 		(void)unlink(tmp);
 		return false;
 	}
