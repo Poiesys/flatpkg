@@ -24,7 +24,7 @@ Querying application information:
   history        Show the install, upgrade and uninstall log
 
 Running applications:
-  run            Build a jail from the runtime and run the application
+  run            Build a jail from the runtime and run an app or a runtime
   ps             List running instances
   enter          Run a command in a running instance
   kill           Terminate a running instance

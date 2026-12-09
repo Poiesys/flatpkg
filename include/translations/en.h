@@ -40,8 +40,8 @@ static const struct tr_entry tr_en[] = {
 	{"List deploys kept for rollback", "List deploys kept for rollback"},
 	{"Show the install, upgrade and uninstall log",
 	 "Show the install, upgrade and uninstall log"},
-	{"Build a jail from the runtime and run the application",
-	 "Build a jail from the runtime and run the application"},
+	{"Build a jail from the runtime and run an app or a runtime",
+	 "Build a jail from the runtime and run an app or a runtime"},
 	{"List running instances", "List running instances"},
 	{"Run a command in a running instance",
 	 "Run a command in a running instance"},
@@ -113,15 +113,17 @@ static const struct tr_entry tr_en[] = {
 	 "A TEXT that starts with '-' is searched for as it stands, not read "
 	 "as an option."},
 	{"Build a jail around the application and run it; with the daemon up "
-	 "it runs as the calling user. Options go before APP-ID. Everything "
-	 "after APP-ID, or after --, is the application's own.\nThese are the "
-	 "per-launch grants. The rest of an application's permissions are "
-	 "persistent: set them once with `flatpkg override`.",
+	 "it runs as the calling user. A runtime id runs with --command, as "
+	 "in `flatpkg run --command=sh org.freedesktop.Sdk`. Options go before "
+	 "APP-ID. Everything after APP-ID, or after --, is the application's "
+	 "own.\nThese are the per-launch grants. The rest of an application's "
+	 "permissions are persistent: set them once with `flatpkg override`.",
 	 "Build a jail around the application and run it; with the daemon up "
-	 "it runs as the calling user. Options go before APP-ID. Everything "
-	 "after APP-ID, or after --, is the application's own.\nThese are the "
-	 "per-launch grants. The rest of an application's permissions are "
-	 "persistent: set them once with `flatpkg override`."},
+	 "it runs as the calling user. A runtime id runs with --command, as "
+	 "in `flatpkg run --command=sh org.freedesktop.Sdk`. Options go before "
+	 "APP-ID. Everything after APP-ID, or after --, is the application's "
+	 "own.\nThese are the per-launch grants. The rest of an application's "
+	 "permissions are persistent: set them once with `flatpkg override`."},
 	{"INSTANCE is an instance id or jail id from `flatpkg ps`. The command "
 	 "runs with the environment the application was started with. A jail "
 	 "flatpkg did not create is refused.",

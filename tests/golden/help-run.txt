@@ -1,11 +1,12 @@
 Usage: flatpkg run [<OPTIONS>...] APP-ID [ARGUMENTS...]
 
 Description:
-  Build a jail from the runtime and run the application
+  Build a jail from the runtime and run an app or a runtime
 
   Build a jail around the application and run it; with the daemon up it runs as
-  the calling user. Options go before APP-ID. Everything after APP-ID, or after
-  --, is the application's own.
+  the calling user. A runtime id runs with --command, as in `flatpkg run
+  --command=sh org.freedesktop.Sdk`. Options go before APP-ID. Everything after
+  APP-ID, or after --, is the application's own.
 
   These are the per-launch grants. The rest of an application's permissions are
   persistent: set them once with `flatpkg override`.
