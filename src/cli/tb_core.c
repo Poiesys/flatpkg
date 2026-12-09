@@ -91,11 +91,12 @@ static void ob_write(fp_obuf_t* o, const char* s, size_t n) {
 static void ob_cstr(fp_obuf_t* o, const char* s) { ob_write(o, s, strlen(s)); }
 
 static void ob_pad(fp_obuf_t* o, size_t n) {
-	static const char spaces[64] = "                                       "
-				       "                         ";
+	static const char spaces[] = "                                       "
+				     "                         ";
+	const size_t chunk_max = sizeof(spaces) - 1;
 
 	while (n > 0) {
-		size_t chunk = n < sizeof(spaces) ? n : sizeof(spaces);
+		size_t chunk = n < chunk_max ? n : chunk_max;
 		ob_write(o, spaces, chunk);
 		n -= chunk;
 	}
