@@ -86,7 +86,7 @@ n=$(grep -c '^ok' "$tmp/run.out" || true)
 [ "$n" -ge 9 ] || note "only $n behaviour case(s) passed; the harness lost some"
 
 # ---- 2. order: the check precedes the mount point ------------------------
-call=$(grep -n 'mount_covering(' "$tmp/sb.c" | sed -n 2p | cut -d: -f1)
+call=$(grep -n 'cover = mount_covering(' "$tmp/sb.c" | head -1 | cut -d: -f1)
 mk=$(grep -n "cannot create mount point for '%s', skipping" "$tmp/sb.c" | head -1 | cut -d: -f1)
 if [ -z "$call" ] || [ -z "$mk" ]; then
 	note "could not find the call to mount_covering() or the grant's mkdir_p() in the grant loop"

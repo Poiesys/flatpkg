@@ -1595,11 +1595,31 @@ static int build_etc(sandbox_t* sb, const sandbox_plan_t* plan) {
 }
 
 static bool home_is_granted(const sandbox_plan_t* plan) {
+	bool host = false;
+
+	assert(plan != NULL);
+	for (size_t i = 0; i < plan->ngrants; i++) {
+		if (strcmp(plan->grants[i].jail_path, plan->home_dir) == 0)
+			return plan->grants[i].mode != FS_GRANT_HIDE;
+		if (plan->grants[i].mode != FS_GRANT_HIDE &&
+		    strcmp(plan->grants[i].jail_path, "/run/host") == 0)
+			host = true;
+	}
+	// `host` shares /home, so it includes the caller's home.
+	return host;
+}
+
+static bool home_is_read_only(const sandbox_plan_t* plan) {
 	assert(plan != NULL);
 	for (size_t i = 0; i < plan->ngrants; i++) {
 		if (plan->grants[i].mode != FS_GRANT_HIDE &&
 		    strcmp(plan->grants[i].jail_path, plan->home_dir) == 0)
-			return true;
+			return plan->grants[i].mode == FS_GRANT_RO;
+	}
+	for (size_t i = 0; i < plan->ngrants; i++) {
+		if (plan->grants[i].mode != FS_GRANT_HIDE &&
+		    strcmp(plan->grants[i].jail_path, "/run/host") == 0)
+			return plan->grants[i].mode == FS_GRANT_RO;
 	}
 	return false;
 }
@@ -2905,7 +2925,13 @@ static int stage_home(sandbox_t* sb, const sandbox_plan_t* plan) {
 	}
 
 	if (home_granted) {
-		if (m_nullfs(sb, plan->home_dir, hto, false) != 0) return -1;
+		// A `host` grant already mounted /home; the caller's home is
+		// visible under it, and nullfs cannot stack the same vnode.
+		if (mount_covering(sb->mounts, sb->nmounts, plan->home_dir,
+				   hto) == NULL &&
+		    m_nullfs(sb, plan->home_dir, hto, home_is_read_only(plan)) !=
+			    0)
+			return -1;
 		snprintf(hide, sizeof(hide), "%s/.var/app", hto);
 		if (mkdir_p(hide, 0755) != 0) {
 			fpkg_errorf("mkdir %s: %s", hide, strerror(errno));

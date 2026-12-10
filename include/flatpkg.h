@@ -243,6 +243,10 @@ int fp_metadata_parse(const char* path, fp_metadata_t* out);
 // xdg-data/flatpak: the app manages a user installation.  Its
 // FLATPAK_USER_DIR is the real ~/.local/share/flatpak, not the private one.
 bool metadata_wants_user_flatpak(const fp_metadata_t* meta);
+// Any xdg-data/flatpak grant, including a subpath such as
+// xdg-data/flatpak/overrides: the app still needs FLATPAK_USER_DIR to name
+// the host user installation, even when only one subdirectory is mounted.
+bool metadata_has_user_flatpak_access(const fp_metadata_t* meta);
 int fp_metadata_parse_any(const char* path, fp_metadata_t* out);
 void fp_metadata_free(fp_metadata_t* m);
 

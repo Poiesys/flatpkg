@@ -762,8 +762,10 @@ static void child_set_metadata_env(const fp_metadata_t* meta,
 
 static void child_set_environment(sandbox_t* sb, const fp_metadata_t* meta,
 				  const sandbox_plan_t* plan) {
-	child_set_base_env(sb, plan);
+	// Before base_env replaces HOME and the XDG homes with the private
+	// ones: HOST_XDG_* must describe the caller's host directories.
 	child_set_host_env(plan);
+	child_set_base_env(sb, plan);
 	child_unset_inherited_env(sb, plan);
 	// The sandbox's /tmp is private.  Its /var/tmp is the app's own
 	// cache/tmp (stage_var() mounts it there), which is why the system
@@ -772,9 +774,10 @@ static void child_set_environment(sandbox_t* sb, const fp_metadata_t* meta,
 	setenv("TMPDIR", "/var/tmp", 1);
 	child_set_socket_env(sb, plan);
 	child_set_metadata_env(meta, plan);
-	if (metadata_wants_user_flatpak(meta)) {
-		// The app asked for a user installation; share the real one
-		// with libflatpak instead of the private app-data copy.
+	if (metadata_has_user_flatpak_access(meta)) {
+		// The app asked for a user installation, or a subdirectory such
+		// as Flatseal's overrides; name the real one for libflatpak
+		// instead of the private app-data copy.
 		char userdir[PATH_MAX];
 
 		snprintf(userdir, sizeof(userdir), "%s/.local/share/flatpak",
