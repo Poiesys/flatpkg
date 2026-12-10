@@ -72,6 +72,39 @@ static void check_deploy_ref(const sandbox_t* sb, const run_opts_t* opts) {
 	}
 }
 
+// A runtime's [Environment] is the base every app starts from.  The app's
+// [Environment] is applied later and wins; overrides still win over both.
+static void merge_runtime_environment(fp_metadata_t* meta,
+				      const sandbox_t* sb) {
+	assert(meta != NULL);
+	assert(sb != NULL);
+	if (sb->runtime_only) return;
+
+	char path[PATH_MAX];
+	fp_metadata_t rmeta;
+
+	snprintf(path, sizeof(path), "%s/../metadata", sb->runtime_dir);
+	if (fp_metadata_parse_any(path, &rmeta) != 0) return;
+	for (size_t i = 0; i < rmeta.env_pairs.count; i++) {
+		const char* kv = rmeta.env_pairs.items[i];
+		const char* eq = strchr(kv, '=');
+		size_t klen = eq ? (size_t)(eq - kv) : strlen(kv);
+		bool present = false;
+
+		for (size_t j = 0; j < meta->env_pairs.count; j++) {
+			const char* d = meta->env_pairs.items[j];
+
+			if (strncmp(d, kv, klen) == 0 &&
+			    (d[klen] == '=' || d[klen] == '\0')) {
+				present = true;
+				break;
+			}
+		}
+		if (!present) strlist_push(&meta->env_pairs, kv);
+	}
+	fp_metadata_free(&rmeta);
+}
+
 int cmd_run(const char* app_id, char* const extra_argv[],
 	    const run_opts_t* opts) {
 	assert(app_id != NULL);
@@ -124,6 +157,8 @@ int cmd_run(const char* app_id, char* const extra_argv[],
 			    app_id, app_id);
 		return 1;
 	}
+
+	merge_runtime_environment(&meta, &sb);
 
 	if (opts->command) {
 		free(meta.command);
