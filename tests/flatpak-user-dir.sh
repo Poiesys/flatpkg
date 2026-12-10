@@ -19,12 +19,20 @@ home=$(getent passwd "$(id -u)" | cut -d: -f6)
 [ -n "$home" ] || home=$HOME
 want="$home/.local/share/flatpak"
 probe=".fpkg-userdir.$$"
+run_env=$(mktemp -d /tmp/.fpkg-userdir.XXXXXX)
 cleanup() {
 	rm -f "$want/overrides/$probe" 2>/dev/null || true
+	rm -rf "$run_env" 2>/dev/null || true
 }
 trap cleanup EXIT
 
-export NO_COLOR=1 TERM=dumb
+export HOME="$run_env"
+export XDG_RUNTIME_DIR="$run_env/run"
+export PATH="/usr/bin:/bin"
+export TERM=dumb
+export XDG_CURRENT_DESKTOP= DBUS_SESSION_BUS_ADDRESS= WAYLAND_DISPLAY=
+export NO_COLOR= FORCE_COLOR=
+mkdir -p "$XDG_RUNTIME_DIR"
 got=$(timeout 60 "$FLATPKG" run --command=printenv "$APP" FLATPAK_USER_DIR \
 	2>/dev/null | tail -1)
 if [ "$got" != "$want" ]; then

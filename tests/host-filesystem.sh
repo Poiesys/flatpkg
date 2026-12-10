@@ -17,14 +17,21 @@ app=$("$FLATPKG" complete apps 2>/dev/null | head -1)
 home=$(getent passwd "$(id -u)" | cut -d: -f6)
 [ -n "$home" ] || home=$HOME
 probe_dir=$(mktemp -d "$home/.fpkg-hostfs.XXXXXX")
+run_env=$(mktemp -d /tmp/.fpkg-hostenv.XXXXXX)
 cleanup() {
-	rm -rf "$probe_dir" 2>/dev/null || true
+	rm -rf "$probe_dir" "$run_env" 2>/dev/null || true
 }
 trap cleanup EXIT
 probe="$probe_dir/probe"
 printf 'visible\n' > "$probe"
 
-export NO_COLOR=1 TERM=dumb
+export HOME="$run_env"
+export XDG_RUNTIME_DIR="$run_env/run"
+export PATH="/usr/bin:/bin"
+export TERM=dumb
+export XDG_CURRENT_DESKTOP= DBUS_SESSION_BUS_ADDRESS= WAYLAND_DISPLAY=
+export NO_COLOR= FORCE_COLOR=
+mkdir -p "$XDG_RUNTIME_DIR"
 out=$(timeout 90 "$FLATPKG" run --filesystem=host --command=/bin/sh \
 	"$app" -c "test -f '$probe' && echo visible" 2>/dev/null || true)
 case "$out" in
