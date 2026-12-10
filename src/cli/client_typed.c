@@ -1027,6 +1027,12 @@ static void typed_show_info(void* ctx) {
 }
 
 static int typed_confirm(typed_ctx_t* c) {
+	// The prompt reads a key from our own stdin and otherwise answers its
+	// default, which is yes: never answer for the user.
+	if (!fpkg_interactive() || !isatty(STDIN_FILENO)) {
+		fpkg_errorf("no terminal attached; pass -y to proceed");
+		return 1;
+	}
 	fp_confirm_choice_t choice = fp_prompt_confirm_choice(
 		"Apply changes?", true, typed_show_info, c);
 

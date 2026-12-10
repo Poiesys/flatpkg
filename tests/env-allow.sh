@@ -21,7 +21,6 @@ fail() {
 # One name per line, in source order, quotes and commas stripped.
 names_of() {
 	awk '/^static const char\* const env_allow\[\] = \{/ { inlist = 1 }
-	     inlist && /NULL\};/ { exit }
 	     inlist {
 		line = $0
 		sub(/\/\/.*/, "", line)
@@ -29,6 +28,7 @@ names_of() {
 		for (i = 2; i <= n; i += 2)
 			if (parts[i] != "")
 				print parts[i]
+		if (line ~ /NULL\};/) exit
 	     }' "$1"
 }
 

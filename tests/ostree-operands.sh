@@ -69,6 +69,11 @@ def scan(path):
         stripped = line.strip()
         if '"ostree"' not in line or stripped.startswith(("//", "*", "/*")):
             continue
+        # Only an argv word is the subject.  A spinner label is also the
+        # string "ostree", and the words after it are not an ostree argv.
+        if "argv" not in line and "argv" not in (
+                lines[i - 1] if i > 0 else ""):
+            continue
         block = []
         for j in range(i, min(i + 14, len(lines))):
             block.append(lines[j])
@@ -141,8 +146,14 @@ fi
 
 # The scan must be able to fail: take a copy with one separator removed.
 cp -R "$ROOT/src" "$T/src"
-sed -i '' 's/"--delete", repo_arg, "--",/"--delete", repo_arg,/' \
-	"$T/src/daemon/ostree_store.c"
+python3 - "$T/src/daemon/ostree_store.c" <<'PY'
+import sys
+
+path = sys.argv[1]
+text = open(path).read()
+text = text.replace('"--",', '""', 1)
+open(path, "w").write(text)
+PY
 if cmp -s "$ROOT/src/daemon/ostree_store.c" \
 	"$T/src/daemon/ostree_store.c"; then
 	echo "FAIL: the operand plant was not applied"

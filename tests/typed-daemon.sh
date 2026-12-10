@@ -367,7 +367,7 @@ set timeout 120
 set answer [lindex $argv 0]
 spawn {*}[lrange $argv 1 end]
 expect {
-	-re {Proceed} { send "$answer\r" }
+	-re {Apply changes} { send "$answer\r" }
 	timeout { exit 98 }
 	eof { exit 99 }
 }
@@ -396,13 +396,13 @@ EXP
 
 	# The same answers through tests/ptyrun.py, which needs no expect, and the keys
 	# that mean "stop": Ctrl-C, Ctrl-D and Escape are a no whatever the prompt's
-	# default is ("Proceed with these changes?" defaults to yes).
+	# default is ("Apply changes?" defaults to yes).
 	if command -v python3 >/dev/null 2>&1; then
 		ask() { # ask KEY ARGS...: run flatpkg on a terminal, answer the question with KEY
 			_key="$1"
 			shift
 			NO_COLOR=1 TERM=xterm python3 "$ROOT/tests/ptyrun.py" \
-				--wait Proceed --send "$_key" --timeout 120 "$tmp/ask.out" "$bin" "$@" \
+				--wait 'Apply changes?' --send "$_key" --timeout 120 "$tmp/ask.out" "$bin" "$@" \
 				&& rc=0 || rc=$?
 		}
 		ask 'n' install org.test.Hello//stable

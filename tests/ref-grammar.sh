@@ -215,10 +215,12 @@ fi
 # reads a leading dash as an option: the separator has to be there.
 cs=$(carve_function '^static int remote_config_set\(' "$T/cmds-stripped.c" || true)
 if [ -n "$cs" ]; then
-	printf '%s' "$cs" | grep -q '"config", repo_arg, "set", "--"' ||
+	cs_flat=$(printf '%s' "$cs" | tr '\n\t' '  ')
+	printf '%s' "$cs_flat" |
+		grep -Eq '"config",[[:space:]]*repo_arg,[[:space:]]*"set",[[:space:]]*"--"' ||
 		note "remote_config_set() hands ostree an unseparated value"
-	planted=$(printf '%s' "$cs" | sed 's/"set", "--"/"set"/')
-	printf '%s' "$planted" | grep -q '"set", "--"' &&
+	planted=$(printf '%s' "$cs_flat" | sed 's/"set",[[:space:]]*"--"/"set"/')
+	printf '%s' "$planted" | grep -Eq '"set",[[:space:]]*"--"' &&
 		note "the config-set plant was not applied"
 else
 	note "could not carve remote_config_set()"

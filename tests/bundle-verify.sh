@@ -30,14 +30,15 @@ carve_function '^int fp_repo_verify_commit\(' "$T/repo.c" > "$T/verify.inc" ||
 
 check() {
 	f=$1
-	grep -q 'ostree_repo_verify_commit_for_remote(repo, checksum,' "$f" ||
+	grep -Eq 'ostree_repo_verify_commit_for_remote[[:space:]]*\([[:space:]]*repo,[[:space:]]*checksum,' "$f" ||
 		{ echo "verification is not for a named remote"; return 1; }
-	grep -q 'remote, NULL,' "$f" ||
+	grep -Eq 'remote,[[:space:]]*NULL,' "$f" ||
 		{ echo "the remote argument is not passed through"; return 1; }
 	return 0
 }
 
-check "$T/verify.inc" ||
+tr '\n\t' '  ' < "$T/verify.inc" > "$T/verify.flat"
+check "$T/verify.flat" ||
 	fail "a bundle's commit is not verified against its remote's keyring"
 
 # The bundle path has to name that remote: the check is only as good as the
@@ -56,10 +57,11 @@ grep -q 'bundle_find_remote(origin,' "$T/cmds.c" ||
 
 # Both directions: a verification that takes the repo-wide keyring passes the
 # text check above only because of the else branch, so prove the plant fails.
-sed 's/remote, NULL,/NULL, NULL,/' "$T/verify.inc" > "$T/verify-plant.inc"
-cmp -s "$T/verify.inc" "$T/verify-plant.inc" &&
+sed 's/remote,[[:space:]]*NULL,/NULL, NULL,/' "$T/verify.flat" \
+	> "$T/verify-plant.flat"
+cmp -s "$T/verify.flat" "$T/verify-plant.flat" &&
 	fail "the plant was not applied"
-check "$T/verify-plant.inc" >/dev/null 2>&1 &&
+check "$T/verify-plant.flat" >/dev/null 2>&1 &&
 	fail "the guard passes when the remote is dropped from the check"
 
 echo "PASS: a bundle's commit is verified against the keyring of the remote"

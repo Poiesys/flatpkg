@@ -59,7 +59,7 @@ jobs:
           sudo pkg install -y pkgconf dbus glib git gmake \
             autoconf automake libtool bison gettext-runtime \
             libarchive libgpg-error gpgme libsoup3 e2fsprogs-core \
-            python3 linux_base-rl9 valgrind \
+            python3 linux_base-rl9 valgrind tmux \
             xdg-dbus-proxy wayland wlmaker xwayland grim foot
           sh scripts/ci-libostree.sh
           # The SDK compiles the shims, but it cannot be installed until
