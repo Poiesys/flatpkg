@@ -821,10 +821,10 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 	snprintf(probe, sizeof(probe), "%s/app/%s", store_root(), id);
 	if (stat(probe, &pst) != 0 || !S_ISDIR(pst.st_mode) ||
 	    store_resolve(id, &sb, &meta) != 0) {
-		const char* text = NULL;
+		// The install planner already prefetched the planned refs; use
+		// that instead of asking ostree again just to show info.
+		const char* text = ostree_plan_meta_find(id);
 		const char* ref = NULL;
-		fp_spin_t sp =
-			fp_spin_init("ostree", "", "fetching metadata...");
 
 		for (size_t i = 0; i < c->plan.cs.count; i++) {
 			if (strstr(c->plan.cs.items[i].ref, id) != NULL) {
@@ -832,12 +832,18 @@ static void typed_app_info(typed_ctx_t* c, const char* id, char*** lines,
 				break;
 			}
 		}
-		fp_spin_tick(&sp);
-		if (ref != NULL && prefetch_meta(c->fd, &ref, 1) == 0) {
-			fp_spin_finishf(&sp, 1, "fetched metadata");
-			text = ostree_plan_meta_find(id);
-		} else {
-			fp_spin_finishf(&sp, 0, "could not fetch metadata");
+		if (text == NULL) {
+			fp_spin_t sp = fp_spin_init("ostree", "",
+						    "fetching metadata...");
+
+			fp_spin_tick(&sp);
+			if (ref != NULL && prefetch_meta(c->fd, &ref, 1) == 0) {
+				fp_spin_finishf(&sp, 1, "fetched metadata");
+				text = ostree_plan_meta_find(id);
+			} else {
+				fp_spin_finishf(&sp, 0,
+						"could not fetch metadata");
+			}
 		}
 		info_kv(lines, n, "Installed size", "not installed yet");
 		if (text != NULL) {

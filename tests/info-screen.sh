@@ -31,6 +31,21 @@ wait_for() {
 }
 wait_for 'Apply changes?'
 tmux -L "$SOCK" send-keys -t "$SESSION" i
+# A plan with runtime rows offers a menu before the info page; one app is
+# chosen automatically.  Pick the first entry only when the menu is there.
+i=0
+while [ "$i" -lt 60 ]; do
+	pane=$(tmux -L "$SOCK" capture-pane -p -t "$SESSION" 2>/dev/null)
+	case "$pane" in
+	*Field*) break ;;
+	*"which app to see?"*)
+		tmux -L "$SOCK" send-keys -t "$SESSION" Enter
+		break
+		;;
+	esac
+	i=$((i + 1))
+	sleep 0.5
+done
 wait_for 'Field'
 tmux -L "$SOCK" send-keys -t "$SESSION" q
 sleep 1
