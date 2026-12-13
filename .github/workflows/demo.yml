@@ -1,0 +1,143 @@
+name: Update demo
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    if: github.repository == 'Poiesys/flatpkg'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/setup-go@v6
+      with:
+        go-version: '1.24'
+
+    - uses: browser-actions/setup-chrome@v2
+      id: chrome
+
+    - name: Add Chrome to PATH
+      env:
+        CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+      run: echo "$(dirname "$CHROME_PATH")" >> "$GITHUB_PATH"
+
+    - name: Install recording tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ffmpeg ttyd
+        go install github.com/charmbracelet/vhs@v0.10.0
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+    - name: Prepare FreeBSD demo environment
+      uses: cross-platform-actions/action@v0.27.0
+      with:
+        operating_system: freebsd
+        version: '15.1'
+        architecture: x86-64
+        image_url: https://github.com/cross-platform-actions/freebsd-builder/releases/download/v0.17.0/freebsd-15.1-x86-64.qcow2
+        memory: 4096
+        cpu_count: 2
+        sync_files: true
+        shutdown_vm: false
+        run: |
+          sudo pkg update -f
+          sudo kldload linux64 || true
+          kldstat | grep -q 'linux64.ko' ||
+            { echo "linux64 did not load" >&2; exit 1; }
+          sudo pkg install -y pkgconf dbus glib git gmake \
+            autoconf automake libtool bison gettext-runtime \
+            libarchive libgpg-error gpgme libsoup3 e2fsprogs-core \
+            python3 linux_base-rl9 bash
+
+          sh scripts/ci-libostree.sh
+          make native
+          sudo make install-native
+          sudo /sbin/ldconfig -m /usr/local/lib || true
+
+          sudo pw groupadd flatpkg || true
+          sudo pw groupmod flatpkg -m "$(id -un)"
+          sudo kldload mac_do || true
+          sudo sysctl 'security.mac.do.rules=uid='"$(id -u)"'>uid=*,gid=*,+gid=*'
+          sudo sysctl vfs.usermount=1 || true
+          sudo sysctl security.bsd.unprivileged_chroot=1 || true
+          sudo sysrc dbus_enable=YES
+          sudo service dbus start
+          sudo sysrc flatpkgd_enable=YES
+          sudo service flatpkgd start
+
+          socket_wait=0
+          while ! sudo test -S /var/run/flatpkg/control.sock && [ "$socket_wait" -lt 240 ]; do
+            sleep 0.25
+            socket_wait=$((socket_wait + 1))
+          done
+          if ! sudo test -S /var/run/flatpkg/control.sock; then
+            echo "flatpkgd did not create /var/run/flatpkg/control.sock" >&2
+            sudo service flatpkgd status || true
+            sudo tail -n 100 /var/log/flatpkgd.log 2>&1 || true
+            sudo tail -n 100 /var/log/messages 2>&1 || true
+            exit 1
+          fi
+
+          sudo flatpkg remote-add --if-not-exists flathub \
+              https://dl.flathub.org/repo/flathub.flatpakrepo
+          sdk_branch=$(sudo ostree remote refs flathub \
+              --repo=/var/db/flatpkg/repo 2>/dev/null |
+              sed -n 's|^flathub:runtime/org.freedesktop.Sdk/x86_64/||p' |
+              sort -V | tail -1)
+          [ -n "$sdk_branch" ] ||
+              { echo "no org.freedesktop.Sdk branch in flathub" >&2; exit 1; }
+          sudo flatpkg install -y "org.freedesktop.Sdk//$sdk_branch"
+          sudo -u "$(id -un)" -g flatpkg env PATH="$PATH" make shims
+          sudo make install-shims
+
+    - name: Record README demo
+      env:
+        VHS_NO_SANDBOX: '1'
+      run: vhs .github/demo.vhs
+
+    - name: Check FreeBSD VM state
+      id: vm-state
+      if: always()
+      run: |
+        if [ -f /tmp/cross-platform-actions.pid ] &&
+           sudo kill -0 "$(cat /tmp/cross-platform-actions.pid)" 2>/dev/null; then
+          echo "running=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "running=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Stop FreeBSD demo environment
+      if: always() && steps.vm-state.outputs.running == 'true'
+      uses: cross-platform-actions/action@v0.27.0
+      with:
+        operating_system: freebsd
+        version: '15.1'
+        architecture: x86-64
+        image_url: https://github.com/cross-platform-actions/freebsd-builder/releases/download/v0.17.0/freebsd-15.1-x86-64.qcow2
+        memory: 4096
+        cpu_count: 2
+        sync_files: true
+        run: true
+
+    - name: Commit updated demo
+      if: success()
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add .github/demo.gif
+        if git diff --cached --quiet; then
+          echo "Demo GIF is already up to date"
+          exit 0
+        fi
+        git commit -m "docs: update demo GIF"
+        git push origin "HEAD:${GITHUB_REF}"

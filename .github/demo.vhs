@@ -1,10 +1,11 @@
 # flatpkg demo: one package transaction, end to end.
 #
-# Regenerate with:   vhs .gh/demo      (VHS reads .gh/demo.tape)
-# Output:            .gh/demo.gif
+# Regenerate with:   vhs .github/demo.vhs
+# Output:            .github/demo.gif
+# The demo shell must be connected to the prepared FreeBSD VM over SSH.
 
-Output .gh/demo.gif
-Require flatpkg
+Output .github/demo.gif
+Require ssh
 Require ttyd
 Require ffmpeg
 
@@ -20,9 +21,10 @@ Set PlaybackSpeed 1
 Set WaitTimeout 1m
 
 Hide
-Type "rm -f /tmp/hello.md; export TERM=xterm-ghostty COLORTERM=truecolor NO_COLOR= FORCE_COLOR=1; bash -l"
+Type "ssh -tt cross_platform_actions_host 'bash -l'"
 Enter
-Type "cd /; clear && uname -a"
+Wait /runner@/
+Type "rm -f /tmp/hello.md; export TERM=xterm-ghostty COLORTERM=truecolor NO_COLOR= FORCE_COLOR=1; cd /; clear && uname -a"
 Enter
 Sleep 6s
 Show
@@ -32,14 +34,14 @@ Type "flatpkg install helix" Enter
 Wait@20s /Use this ref?/
 Sleep 1s
 Type "y"
-Wait /changes to the system/
+Wait+Screen@5m /Apply changes\?/
 Sleep 1s
 Type "y"
-Wait+Screen /transaction/
-Sleep 1s
+Wait+Screen@5m /installed app/
+Wait /runner@/
 
 Type "flatpkg run com.helix_editor.Helix /tmp/hello.md" Enter
-Wait+Screen /NOR/
+Wait+Screen@5m /NOR/
 Sleep 4s
 Type ":theme github_dark" Enter
 Sleep 1s
