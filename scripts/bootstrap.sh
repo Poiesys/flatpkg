@@ -34,6 +34,14 @@ fi
 cd "$ROOT"
 make native
 
+# The chroot compiler mounts the temporary SDK tree with nullfs as the user.
+# Load the module first: an unprivileged mount cannot autoload it.
+$SUDO kldload nullfs >/dev/null 2>&1 || true
+if ! kldstat | grep -q 'nullfs.ko'; then
+	echo "$0: nullfs.ko is not loaded and the chroot compiler needs it" >&2
+	exit 1
+fi
+
 # The chroot compiler only needs the temporary SDK tree to be readable.
 $SUDO sysctl vfs.usermount=1 security.bsd.unprivileged_chroot=1 >/dev/null 2>&1 ||
 	true

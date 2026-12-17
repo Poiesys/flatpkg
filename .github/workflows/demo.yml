@@ -68,6 +68,11 @@ jobs:
           sudo pw groupmod flatpkg -m "$(id -un)"
           sudo kldload mac_do || true
           sudo sysctl 'security.mac.do.rules=uid='"$(id -u)"'>uid=*,gid=*,+gid=*'
+          # The shim compiler mounts the SDK with nullfs as the user; load
+          # the module before the unprivileged mount needs it.
+          sudo kldload nullfs || true
+          kldstat | grep -q 'nullfs.ko' ||
+            { echo "nullfs did not load" >&2; exit 1; }
           sudo sysctl vfs.usermount=1 || true
           sudo sysctl security.bsd.unprivileged_chroot=1 || true
           sudo sysrc dbus_enable=YES

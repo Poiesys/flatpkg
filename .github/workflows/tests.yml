@@ -86,7 +86,12 @@ jobs:
           mdo -u root true ||
             { echo "mdo cannot reach root: mac_do is not set up" >&2; exit 1; }
           # nullfs-duplicate.sh mounts as the user, and the shim compiler
-          # mounts the SDK in a rootless chroot.  Needs both sysctls.
+          # mounts the SDK in a rootless chroot.  The sysctls allow those,
+          # and nullfs.ko must already be loaded: an unprivileged mount
+          # cannot autoload the module.
+          sudo kldload nullfs || true
+          kldstat | grep -q 'nullfs.ko' ||
+            { echo "nullfs did not load" >&2; exit 1; }
           sudo sysctl vfs.usermount=1 || true
           sudo sysctl security.bsd.unprivileged_chroot=1 || true
           sudo sysrc dbus_enable=YES
@@ -212,6 +217,11 @@ jobs:
           sudo sysctl 'security.mac.do.rules=uid='"$(id -u)"'>uid=*,gid=*,+gid=*'
           mdo -u root true ||
             { echo "mdo cannot reach root: mac_do is not set up" >&2; exit 1; }
+          # The shim compiler mounts the SDK with nullfs as the user; load
+          # the module before the unprivileged mount needs it.
+          sudo kldload nullfs || true
+          kldstat | grep -q 'nullfs.ko' ||
+            { echo "nullfs did not load" >&2; exit 1; }
           sudo sysctl vfs.usermount=1 || true
           sudo sysctl security.bsd.unprivileged_chroot=1 || true
           sudo sysrc dbus_enable=YES
