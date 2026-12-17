@@ -21,9 +21,9 @@ RUN_DEPENDS=	${LOCALBASE}/bin/dbus-daemon:devel/dbus \
 		${LOCALBASE}/bin/xdg-dbus-proxy:devel/xdg-dbus-proxy
 
 # The seven LD_PRELOAD shims are Linux ELFs compiled by org.freedesktop.Sdk
-# inside flatpkg (scripts/linux-cc.sh).  That needs flatpkg itself installed
-# and the SDK deployed, which a clean package jail does not have; the source
-# bootstrap is `make native`, install, `flatpkg install org.freedesktop.Sdk`,
+# inside flatpkg (scripts/linux-cc.sh).  That needs flatpkg itself built and
+# the SDK available, which a clean package jail does not have; the source
+# bootstrap is `make native`, `sh scripts/shim-sdk.sh` (temporary SDK store),
 # then `make`.  There is deliberately no cross-compiler dependency.
 USES=		gmake
 SHEBANG_FILES=	scripts/*.sh

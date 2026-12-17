@@ -90,14 +90,8 @@ jobs:
 
           sudo flatpkg remote-add --if-not-exists flathub \
               https://dl.flathub.org/repo/flathub.flatpakrepo
-          sdk_branch=$(sudo ostree remote refs flathub \
-              --repo=/var/db/flatpkg/repo 2>/dev/null |
-              sed -n 's|^flathub:runtime/org.freedesktop.Sdk/x86_64/||p' |
-              sort -V | tail -1)
-          [ -n "$sdk_branch" ] ||
-              { echo "no org.freedesktop.Sdk branch in flathub" >&2; exit 1; }
-          sudo flatpkg install -y "org.freedesktop.Sdk//$sdk_branch"
-          sudo -u "$(id -un)" -g flatpkg env PATH="$PATH" make shims
+          sudo -u "$(id -un)" -g flatpkg env PATH="$PATH" \
+              sh scripts/shim-sdk.sh
           sudo make install-shims
 
     - name: Record README demo

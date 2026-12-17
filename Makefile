@@ -79,8 +79,10 @@ MADVISE_SHIM_SRC= src/madvise_shim.c
 # scripts/linux-cc.sh mirrors the deployed FreeDesktop SDK as /usr in a
 # temporary chroot and compiles there.  That works rootlessly with
 # vfs.usermount=1 and security.bsd.unprivileged_chroot=1, and needs neither
-# the daemon nor root.  When the chroot cannot be made, it falls back to
-# `flatpak run`.  SDK_ROOT selects a deployed tree explicitly.
+# the daemon nor root.  `sh scripts/shim-sdk.sh` fetches the SDK into a
+# temporary --user store, runs this target with SDK_ROOT pointing at it, and
+# discards the store; SDK_ROOT also selects an already deployed tree.  When
+# the chroot cannot be made, it falls back to `flatpak run`.
 SHIM_CC?=       $(CURDIR)/scripts/linux-cc.sh
 FLATPAK?=       flatpak
 FLATPAK_SDK?=   org.freedesktop.Sdk

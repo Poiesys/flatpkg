@@ -304,7 +304,8 @@ fi
 
 command -v "$FLATPAK" >/dev/null 2>&1 || {
 	echo "$0: no deployed $SDK and no flatpak to run it" >&2
-	echo "$0: install the SDK (flatpkg --user install $SDK) or set SDK_ROOT" >&2
+	echo "$0: install the SDK (flatpkg --user install $SDK), set SDK_ROOT," >&2
+	echo "$0: or run 'sh scripts/shim-sdk.sh' to use a temporary SDK" >&2
 	exit 2
 }
 

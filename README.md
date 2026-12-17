@@ -39,19 +39,21 @@ reimplement OSTree. For distribution it drives the **real `ostree`** (see ports 
   <details>
   <summary>Installing from the project's makefile</summary>
 
-  <pre><code>sh scripts/bootstrap.sh          # rootless SDK fetch, then sudo install
-  sh scripts/bootstrap.sh system   # root daemon and system store instead</code></pre>
+  <pre><code>sh scripts/bootstrap.sh          # native build, temporary SDK for shims, sudo install
+  sh scripts/bootstrap.sh system   # same, plus enable and restart the root daemon</code></pre>
 
   The Linux shims are compiled by `org.freedesktop.Sdk` in a temporary chroot
-  that mirrors the SDK as `/usr`; the compiler runs as you, not root.  That
-  needs two sysctls, which the bootstrap script sets:
+  that mirrors the SDK as `/usr`; the compiler runs as you, not root.
+  `scripts/shim-sdk.sh` fetches the SDK into a temporary `--user` store with
+  its own daemon, builds the shims, and removes the store instead of installing
+  the SDK into your real store or worldfile.  That needs two sysctls, which the
+  bootstrap script sets:
   <pre><code>sudo sysctl vfs.usermount=1 security.bsd.unprivileged_chroot=1</code></pre>
 
-  Once the SDK is deployed, the build is the ordinary:
-  <pre><code>make
-  sudo make install</code></pre>
-
-  Without those sysctls the compiler falls back to `flatpak run`, which needs
+  The native build is the ordinary <code>make</code> / <code>sudo make install</code>.
+  After changing a shim source, rerun <code>sh scripts/shim-sdk.sh</code>; to
+  compile against an SDK tree you already have, run <code>SDK_ROOT=/path/to/active make shims</code>.
+  Without the sysctls the compiler falls back to `flatpak run`, which needs
   the system installation and its daemon instead.
 
   </details>
