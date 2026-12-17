@@ -1443,13 +1443,19 @@ int client_try_typed(int argc, char* argv[]) {
 
 			if (user_store_path(ustore, sizeof(ustore)) == 0 &&
 			    c.req.nops > 0) {
-				char probe[PATH_MAX];
+				char id[256], probe[PATH_MAX];
 
-				snprintf(probe, sizeof(probe), "%s/app/%s",
-					 ustore, c.req.ops[0]);
-				if (access(probe, F_OK) == 0)
-					snprintf(c.store, sizeof(c.store), "%s",
-						 ustore);
+				// Bazaar spells the ref `app/id/arch/branch`; the
+				// store path is keyed by the bare id.
+				if (ostree_ref_id(c.req.ops[0], id,
+						  sizeof(id)) == 0) {
+					snprintf(probe, sizeof(probe),
+						 "%s/app/%s", ustore, id);
+					if (access(probe, F_OK) == 0)
+						snprintf(c.store,
+							 sizeof(c.store), "%s",
+							 ustore);
+				}
 			}
 		}
 		c.launch_via_root = true;
