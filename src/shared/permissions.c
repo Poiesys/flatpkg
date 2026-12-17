@@ -429,23 +429,37 @@ static void expand_fs_entry(sandbox_plan_t* plan, const char* entry) {
 	free(tok.path);
 }
 
-// flatpkg's own bus names: `org.freedesktop.Flatpak` is flatpak-spawn's host
-// command, and the system helper changes the shared store.  An app may see
-// them, never talk to or own them.  `org.freedesktop.portal.Flatpak` is the
-// portal and is deliberately not matched.
-bool permissions_bus_name_refused(const char* name) {
+// flatpkg's own bus names: an app may see them, never talk to or own them,
+// except the two helper entries upstream metadata actually asks for:
+// org.freedesktop.Flatpak (flatpak-spawn's session helper) on the session
+// bus and org.freedesktop.Flatpak.SystemHelper on the system bus.  `own` is
+// never granted.  `org.freedesktop.portal.Flatpak` is separate.
+bool permissions_bus_name_refused(const char* bus, const char* name,
+				  const char* policy) {
 	static const char prefix[] = "org.freedesktop.Flatpak";
 
-	if (name == NULL) return false;
+	if (bus == NULL || name == NULL || policy == NULL) return false;
 	if (strncmp(name, prefix, sizeof(prefix) - 1) != 0) return false;
-	return name[sizeof(prefix) - 1] == '\0' ||
-	       name[sizeof(prefix) - 1] == '.';
+	if (name[sizeof(prefix) - 1] != '\0' &&
+	    name[sizeof(prefix) - 1] != '.')
+		return false;
+	if (strcmp(policy, "talk") == 0) {
+		if (strcmp(bus, "session") == 0 &&
+		    strcmp(name, "org.freedesktop.Flatpak") == 0)
+			return false;
+		if (strcmp(bus, "system") == 0 &&
+		    strcmp(name, "org.freedesktop.Flatpak.SystemHelper") == 0)
+			return false;
+	}
+	return true;
 }
 
 // The plan carries a policy list only for names an app may hold: a refused
 // name is dropped here, so nothing downstream - the proxy's argv in
 // particular - can push it.
-static void strlist_copy_allowed(strlist_t* dst, const strlist_t* src) {
+static void strlist_copy_allowed(const char* bus, strlist_t* dst,
+				 const strlist_t* src) {
+	assert(bus != NULL);
 	assert(dst != NULL);
 	assert(src != NULL);
 	for (size_t i = 0; i < src->count; i++) {
@@ -462,7 +476,8 @@ static void strlist_copy_allowed(strlist_t* dst, const strlist_t* src) {
 		if (nlen >= sizeof(name)) continue;
 		memcpy(name, entry, nlen);
 		name[nlen] = '\0';
-		if (permissions_bus_name_refused(name)) continue;
+		if (permissions_bus_name_refused(bus, name, eq + 1))
+			continue;
 		strlist_push(dst, entry);
 	}
 }
@@ -708,11 +723,11 @@ static bool warn_bus_policy(const char* which, const strlist_t* list) {
 		if (nlen == 0 || nlen >= sizeof(name)) continue;
 		memcpy(name, entry, nlen);
 		name[nlen] = '\0';
-		// An app may not talk to or own flatpkg's own names: the
-		// helper changes the shared store and flatpak-spawn runs a host
-		// command.  The entry is dropped from the plan as well, and the
-		// proxy refuses it again when it builds the filter.
-		if (permissions_bus_name_refused(name)) {
+		// An app may not talk to or own flatpkg's own names except
+		// the two documented helper entries on their own bus; the
+		// entry is dropped from the plan as well, and the proxy refuses
+		// it again when it builds the filter.
+		if (permissions_bus_name_refused(which, name, pol)) {
 			fpkg_errorf("[%s Bus Policy] '%s' on '%s' is refused: "
 				    "flatpkg's own bus name",
 				    which, pol, name);
@@ -932,11 +947,12 @@ int permissions_plan(const fp_metadata_t* meta, const char* home_dir,
 	(void)warn_bus_policy("session", &meta->session_bus_policy);
 	(void)warn_bus_policy("system", &meta->system_bus_policy);
 	(void)warn_bus_policy("a11y", &meta->a11y_bus_policy);
-	strlist_copy_allowed(&plan->session_bus_policy,
+	strlist_copy_allowed("session", &plan->session_bus_policy,
 			     &meta->session_bus_policy);
-	strlist_copy_allowed(&plan->system_bus_policy,
+	strlist_copy_allowed("system", &plan->system_bus_policy,
 			     &meta->system_bus_policy);
-	strlist_copy_allowed(&plan->a11y_bus_policy, &meta->a11y_bus_policy);
+	strlist_copy_allowed("a11y", &plan->a11y_bus_policy,
+			     &meta->a11y_bus_policy);
 
 	return 0;
 }

@@ -166,7 +166,8 @@ static void av_free(argvec_t* av) {
 	memset(av, 0, sizeof(*av));
 }
 
-static void add_bus_filter_args(argvec_t* av, const char* app_id,
+static void add_bus_filter_args(argvec_t* av, const char* bus,
+				const char* app_id,
 				const strlist_t* policy) {
 	assert(av != NULL);
 	av_push(av, "--filter");
@@ -200,7 +201,7 @@ static void add_bus_filter_args(argvec_t* av, const char* app_id,
 		// is the thing that grants it.  A plan from anywhere else still
 		// cannot smuggle one in.
 		if ((strcmp(pol, "talk") == 0 || strcmp(pol, "own") == 0) &&
-		    permissions_bus_name_refused(name)) {
+		    permissions_bus_name_refused(bus, name, pol)) {
 			fpkg_errorf(
 				"refusing %s on flatpkg's own bus name '%s'",
 				pol, name);
@@ -380,7 +381,7 @@ static void fill_proxy_argv(argvec_t* av, sandbox_t* sb,
 		av_push(av, a->session);
 		av_push(av, sock);
 		if (!a->session_raw) {
-			add_bus_filter_args(av, sb->app_id,
+			add_bus_filter_args(av, "session", sb->app_id,
 					    &plan->session_bus_policy);
 			av_push(av, "--call=org.freedesktop.portal.*=*");
 			av_push(av, "--broadcast=org.freedesktop.portal.*=@/"
@@ -394,7 +395,8 @@ static void fill_proxy_argv(argvec_t* av, sandbox_t* sb,
 		(void)unlink(sock);
 		av_push(av, a->system);
 		av_push(av, sock);
-		add_bus_filter_args(av, NULL, &plan->system_bus_policy);
+		add_bus_filter_args(av, "system", NULL,
+				    &plan->system_bus_policy);
 	}
 	if (a->a11y) {
 		char sock[PATH_MAX];
@@ -440,7 +442,8 @@ static void fill_proxy_argv(argvec_t* av, sandbox_t* sb,
 			NULL,
 		};
 		for (int i = 0; a11y_rules[i]; i++) av_push(av, a11y_rules[i]);
-		add_bus_filter_args(av, NULL, &plan->a11y_bus_policy);
+		add_bus_filter_args(av, "a11y", NULL,
+				    &plan->a11y_bus_policy);
 	}
 }
 

@@ -482,18 +482,25 @@ int main(void) {
 			{"[Session Bus Policy]\norg.gnome.Settings=listen\n",
 			 "unknown policy 'listen'",
 			 "an unknown policy warns, naming it", false, false},
-			// Refused, not warned: the harness counts WARN badges,
-			// so a refusal is "quiet" here and the case is that the
-			// plan was rejected.
 			{"[Session Bus "
 			 "Policy]\norg.freedesktop.Flatpak.SystemHelper=talk\n",
 			 "is refused",
-			 "talk on the system helper is refused, in words",
+			 "the system helper on the session bus is refused",
 			 false, true},
 			{"[Session Bus Policy]\norg.freedesktop.Flatpak=talk\n",
+			 NULL, "talk on the session helper is allowed", false,
+			 false},
+			{"[System Bus "
+			 "Policy]\norg.freedesktop.Flatpak.SystemHelper=talk\n",
+			 NULL, "talk on the system helper is allowed", false,
+			 false},
+			{"[Session Bus Policy]\norg.freedesktop.Flatpak=own\n",
 			 "is refused",
-			 "talk on flatpak-spawn's name is refused too", false,
-			 true},
+			 "own on the session helper is refused", false, true},
+			{"[System Bus "
+			 "Policy]\norg.freedesktop.Flatpak.SystemHelper=own\n",
+			 "is refused",
+			 "own on the system helper is refused", false, true},
 			{"[Session Bus "
 			 "Policy]\norg.freedesktop.portal.Flatpak=own\n",
 			 NULL, "own on the portal is quiet", false, false},
@@ -547,30 +554,52 @@ int main(void) {
 		}
 		permissions_free_plan(&plan);
 
-		/* 11b. A log line is not a refusal: the name must be gone from
-		 * the plan, or the proxy's filter arguments carry it. */
+		/* 11b. A log line is not a refusal: a refused name must be
+		 * gone from the plan, or the proxy's filter arguments carry
+		 * it; the two helper entries Bazaar asks for must stay. */
 		memset(&plan, 0, sizeof(plan));
 		(void)plan_from("helper grant",
 				"[Application]\nname=Demo\ncommand=demo\n"
 				"[Session Bus Policy]\n"
-				"org.freedesktop.Flatpak.SystemHelper=talk\n"
-				"org.gnome.Settings=talk\n",
+				"org.freedesktop.Flatpak=own\n"
+				"org.freedesktop.Flatpak=talk\n"
+				"org.gnome.Settings=talk\n"
+				"[System Bus Policy]\n"
+				"org.freedesktop.Flatpak.SystemHelper=own\n"
+				"org.freedesktop.Flatpak.SystemHelper=talk\n",
 				&plan);
 		{
-			bool leaked = false, kept = false;
+			bool leaked = false, session_kept = false,
+			     system_kept = false, settings_kept = false;
 
 			for (size_t i = 0; i < plan.session_bus_policy.count;
 			     i++) {
 				if (strstr(plan.session_bus_policy.items[i],
-					   "SystemHelper") != NULL)
+					   "=own") != NULL)
 					leaked = true;
 				if (strcmp(plan.session_bus_policy.items[i],
+					   "org.freedesktop.Flatpak=talk") == 0)
+					session_kept = true;
+				if (strcmp(plan.session_bus_policy.items[i],
 					   "org.gnome.Settings=talk") == 0)
-					kept = true;
+					settings_kept = true;
+			}
+			for (size_t i = 0; i < plan.system_bus_policy.count;
+			     i++) {
+				if (strstr(plan.system_bus_policy.items[i],
+					   "=own") != NULL)
+					leaked = true;
+				if (strcmp(plan.system_bus_policy.items[i],
+					   "org.freedesktop.Flatpak.SystemHelper=talk") ==
+				    0)
+					system_kept = true;
 			}
 			ok("the refused grant is dropped from the plan",
-			   !leaked && kept,
+			   !leaked && settings_kept,
 			   "a refused name is still in the plan");
+			ok("the helper talk grants survive in the plan",
+			   session_kept && system_kept,
+			   "a helper grant Bazaar needs was dropped");
 		}
 		permissions_free_plan(&plan);
 	}

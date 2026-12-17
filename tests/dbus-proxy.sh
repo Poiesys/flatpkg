@@ -58,10 +58,11 @@ prove "the package without its proxy dependency" \
 	check "$T/start.inc" "$T/plant-port"
 
 # The filter arguments ARE the grant: a name that reaches them is granted.
-# A plan built anywhere must still not put flatpkg's own names in.
+# A plan built anywhere must still not put flatpkg's own names in except the
+# helper entries the bus-aware check allows.
 check_filter() {
 	f=$1
-	grep -q 'permissions_bus_name_refused(name)' "$f" ||
+	grep -q 'permissions_bus_name_refused(bus, name, pol)' "$f" ||
 		{ echo "the filter does not refuse flatpkg's own bus names"; return 1; }
 	grep -q 'continue;' "$f" ||
 		{ echo "the refusal does not skip the argument"; return 1; }
@@ -69,7 +70,7 @@ check_filter() {
 }
 check_filter "$T/filter.inc" ||
 	bug "add_bus_filter_args() pushes a policy name without checking it"
-sed '/permissions_bus_name_refused(name)/d' \
+sed '/permissions_bus_name_refused(bus, name, pol)/d' \
 	"$T/filter.inc" > "$T/filter-plant.inc"
 cmp -s "$T/filter.inc" "$T/filter-plant.inc" &&
 	bug "the filter plant was not applied"
