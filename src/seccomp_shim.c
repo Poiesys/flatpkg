@@ -1,8 +1,12 @@
-// flatpak-parity syscall blocklist, as a glibc interposer: the Linuxulator has
-// no seccomp(2). LD_PRELOADed from sandbox_exec() alongside signalfd_shim.so.
+// flatpak-parity syscall blocklist and Linuxulator compatibility fixes, as a
+// glibc interposer: the Linuxulator has no seccomp(2), omits statx's mount id
+// and will not reopen an O_PATH fd from procfs.  LD_PRELOADed from
+// sandbox_exec() alongside signalfd_shim.so.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <sched.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -12,6 +16,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/personality.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -133,6 +138,22 @@ __attribute__((constructor)) static void read_knobs(void) {
 #ifndef SYS_ioctl
 #define SYS_ioctl 16
 #endif
+#ifndef SYS_statx
+#define SYS_statx 332
+#endif
+
+#ifndef STATX_TYPE
+#define STATX_TYPE 0x00000001U
+#endif
+#ifndef STATX_INO
+#define STATX_INO 0x00000100U
+#endif
+#ifndef STATX_MNT_ID
+#define STATX_MNT_ID 0x00001000U
+#endif
+#ifndef STATX_MNT_ID_UNIQUE
+#define STATX_MNT_ID_UNIQUE 0x00004000U
+#endif
 
 #ifndef TIOCSTI
 #define TIOCSTI 0x5412
@@ -233,6 +254,267 @@ static int socket_allowed(int domain, int type) {
 static long (*real_syscall)(long, ...);
 static void init_real_syscall(void);
 
+// FreeBSD's Linuxulator fills stx_mask with 0xfff: it never reports a mount
+// id, which libglnx requires to chase paths safely.  Synthesise one from the
+// device pair only when the basic inode fields are present and the caller
+// asked for a mount id, leaving every other errno and field alone.
+static void repair_statx(unsigned int requested, struct statx* st) {
+	const unsigned int basic = STATX_TYPE | STATX_INO;
+	unsigned int want;
+
+	if (st == NULL) return;
+	if ((st->stx_mask & basic) != basic) return;
+	if ((st->stx_mask & (STATX_MNT_ID | STATX_MNT_ID_UNIQUE)) != 0)
+		return;
+	want = requested & (STATX_MNT_ID | STATX_MNT_ID_UNIQUE);
+	if (want == 0) return;
+	st->stx_mnt_id = ((uint64_t)st->stx_dev_major << 32) |
+			 (uint32_t)st->stx_dev_minor;
+	if (st->stx_mnt_id == 0) st->stx_mnt_id = st->stx_ino;
+	if (st->stx_mnt_id == 0) st->stx_mnt_id = 1;
+	st->stx_mask |= want;
+}
+
+// Linux reopens an O_PATH descriptor through /proc/self/fd/N, but the
+// Linuxulator's procfs refuses that when the descriptor is O_PATH.  Resolve
+// the link back to the path only as a fallback after the real open failed.
+static bool proc_fd_path(const char* path) {
+	const char* p;
+
+	if (strncmp(path, "/proc/self/fd/", 14) == 0) p = path + 14;
+	else if (strncmp(path, "/dev/fd/", 8) == 0) p = path + 8;
+	else return false;
+	if (*p == '\0') return false;
+	for (; *p != '\0'; p++)
+		if (*p < '0' || *p > '9') return false;
+	return true;
+}
+
+static int retry_proc_fd(int dirfd, const char* path, int flags, int mode,
+			 bool has_mode, bool at) {
+	char target[PATH_MAX];
+	ssize_t n = readlink(path, target, sizeof(target) - 1);
+
+	if (n <= 0 || (size_t)n >= sizeof(target) - 1) return -1;
+	target[n] = '\0';
+	if (at) {
+		int (*fn)(int, const char*, int, ...) =
+			dlsym(RTLD_NEXT, "openat");
+		if (fn == NULL) return -1;
+		return has_mode ? fn(dirfd, target, flags, mode)
+				: fn(dirfd, target, flags);
+	}
+	int (*fn)(const char*, int, ...) = dlsym(RTLD_NEXT, "open");
+	if (fn == NULL) return -1;
+	return has_mode ? fn(target, flags, mode) : fn(target, flags);
+}
+
+int open(const char* path, int flags, ...) {
+	static int (*real_open)(const char*, int, ...);
+	int mode = 0, rc, saved;
+	bool has_mode = (flags & O_CREAT) != 0;
+
+	if (has_mode) {
+		va_list ap;
+		va_start(ap, flags);
+		mode = va_arg(ap, int);
+		va_end(ap);
+	}
+	if (!real_open) real_open = dlsym(RTLD_NEXT, "open");
+	if (!real_open || real_open == open) {
+		errno = ENOSYS;
+		return -1;
+	}
+	rc = has_mode ? real_open(path, flags, mode)
+		      : real_open(path, flags);
+	saved = errno;
+	if (rc < 0 && saved == EACCES && proc_fd_path(path)) {
+		rc = retry_proc_fd(AT_FDCWD, path, flags, mode, has_mode,
+				   false);
+		if (rc >= 0) return rc;
+		errno = saved;
+	}
+	return rc;
+}
+
+int open64(const char* path, int flags, ...) {
+	static int (*real_open64)(const char*, int, ...);
+	int mode = 0, rc, saved;
+	bool has_mode = (flags & O_CREAT) != 0;
+
+	if (has_mode) {
+		va_list ap;
+		va_start(ap, flags);
+		mode = va_arg(ap, int);
+		va_end(ap);
+	}
+	if (!real_open64) real_open64 = dlsym(RTLD_NEXT, "open64");
+	if (!real_open64 || real_open64 == open64) {
+		errno = ENOSYS;
+		return -1;
+	}
+	rc = has_mode ? real_open64(path, flags, mode)
+		      : real_open64(path, flags);
+	saved = errno;
+	if (rc < 0 && saved == EACCES && proc_fd_path(path)) {
+		rc = retry_proc_fd(AT_FDCWD, path, flags, mode, has_mode,
+				   false);
+		if (rc >= 0) return rc;
+		errno = saved;
+	}
+	return rc;
+}
+
+int openat(int dirfd, const char* path, int flags, ...) {
+	static int (*real_openat)(int, const char*, int, ...);
+	int mode = 0, rc, saved;
+	bool has_mode = (flags & O_CREAT) != 0;
+
+	if (has_mode) {
+		va_list ap;
+		va_start(ap, flags);
+		mode = va_arg(ap, int);
+		va_end(ap);
+	}
+	if (!real_openat) real_openat = dlsym(RTLD_NEXT, "openat");
+	if (!real_openat || real_openat == openat) {
+		errno = ENOSYS;
+		return -1;
+	}
+	rc = has_mode ? real_openat(dirfd, path, flags, mode)
+		      : real_openat(dirfd, path, flags);
+	saved = errno;
+	if (rc < 0 && saved == EACCES && proc_fd_path(path)) {
+		rc = retry_proc_fd(dirfd, path, flags, mode, has_mode, true);
+		if (rc >= 0) return rc;
+		errno = saved;
+	}
+	return rc;
+}
+
+int openat64(int dirfd, const char* path, int flags, ...) {
+	static int (*real_openat64)(int, const char*, int, ...);
+	int mode = 0, rc, saved;
+	bool has_mode = (flags & O_CREAT) != 0;
+
+	if (has_mode) {
+		va_list ap;
+		va_start(ap, flags);
+		mode = va_arg(ap, int);
+		va_end(ap);
+	}
+	if (!real_openat64) real_openat64 = dlsym(RTLD_NEXT, "openat64");
+	if (!real_openat64 || real_openat64 == openat64) {
+		errno = ENOSYS;
+		return -1;
+	}
+	rc = has_mode ? real_openat64(dirfd, path, flags, mode)
+		      : real_openat64(dirfd, path, flags);
+	saved = errno;
+	if (rc < 0 && saved == EACCES && proc_fd_path(path)) {
+		rc = retry_proc_fd(dirfd, path, flags, mode, has_mode, true);
+		if (rc >= 0) return rc;
+		errno = saved;
+	}
+	return rc;
+}
+
+// Fortified builds call these instead of open/open64/openat/openat64.
+int __open_2(const char* path, int flags) {
+	static int (*real_open_2)(const char*, int);
+	int rc, saved;
+
+	if (!real_open_2) real_open_2 = dlsym(RTLD_NEXT, "__open_2");
+	if (!real_open_2 || real_open_2 == __open_2) {
+		errno = ENOSYS;
+		return -1;
+	}
+	rc = real_open_2(path, flags);
+	saved = errno;
+	if (rc < 0 && saved == EACCES && proc_fd_path(path)) {
+		rc = retry_proc_fd(AT_FDCWD, path, flags, 0, false, false);
+		if (rc >= 0) return rc;
+		errno = saved;
+	}
+	return rc;
+}
+
+int __open64_2(const char* path, int flags) {
+	static int (*real_fn)(const char*, int);
+	int rc, saved;
+
+	if (!real_fn) real_fn = dlsym(RTLD_NEXT, "__open64_2");
+	if (!real_fn || real_fn == __open64_2) {
+		errno = ENOSYS;
+		return -1;
+	}
+	rc = real_fn(path, flags);
+	saved = errno;
+	if (rc < 0 && saved == EACCES && proc_fd_path(path)) {
+		rc = retry_proc_fd(AT_FDCWD, path, flags, 0, false, false);
+		if (rc >= 0) return rc;
+		errno = saved;
+	}
+	return rc;
+}
+
+int __openat_2(int dirfd, const char* path, int flags) {
+	static int (*real_fn)(int, const char*, int);
+	int rc, saved;
+
+	if (!real_fn) real_fn = dlsym(RTLD_NEXT, "__openat_2");
+	if (!real_fn || real_fn == __openat_2) {
+		errno = ENOSYS;
+		return -1;
+	}
+	rc = real_fn(dirfd, path, flags);
+	saved = errno;
+	if (rc < 0 && saved == EACCES && proc_fd_path(path)) {
+		rc = retry_proc_fd(dirfd, path, flags, 0, false, true);
+		if (rc >= 0) return rc;
+		errno = saved;
+	}
+	return rc;
+}
+
+int __openat64_2(int dirfd, const char* path, int flags) {
+	static int (*real_fn)(int, const char*, int);
+	int rc, saved;
+
+	if (!real_fn) real_fn = dlsym(RTLD_NEXT, "__openat64_2");
+	if (!real_fn || real_fn == __openat64_2) {
+		errno = ENOSYS;
+		return -1;
+	}
+	rc = real_fn(dirfd, path, flags);
+	saved = errno;
+	if (rc < 0 && saved == EACCES && proc_fd_path(path)) {
+		rc = retry_proc_fd(dirfd, path, flags, 0, false, true);
+		if (rc >= 0) return rc;
+		errno = saved;
+	}
+	return rc;
+}
+
+static int (*real_statx)(int, const char*, int, unsigned int,
+			 struct statx*);
+
+int statx(int dirfd, const char* pathname, int flags, unsigned int mask,
+	  struct statx* buf) {
+	int rc;
+
+	if (!real_statx) {
+		real_statx = dlsym(RTLD_NEXT, "statx");
+		if (!real_statx || real_statx == statx) {
+			errno = ENOSYS;
+			return -1;
+		}
+	}
+	rc = real_statx(dirfd, pathname, flags, mask, buf);
+	if (rc == 0) repair_statx(mask, buf);
+	return rc;
+}
+
 int socket(int domain, int type, int protocol) {
 	init_real_syscall();
 	if (!real_syscall) {
@@ -307,6 +589,20 @@ long syscall(long nr, ...) {
 			return -1;
 		}
 		return real_syscall(nr, fd, req, argp);
+	}
+
+	if (nr == SYS_statx) {
+		va_list ap;
+		va_start(ap, nr);
+		int dfd = va_arg(ap, int);
+		const char* path = va_arg(ap, const char*);
+		int flags = va_arg(ap, int);
+		unsigned int mask = va_arg(ap, unsigned int);
+		struct statx* buf = va_arg(ap, struct statx*);
+		va_end(ap);
+		long rc = real_syscall(nr, dfd, path, flags, mask, buf);
+		if (rc == 0) repair_statx(mask, buf);
+		return rc;
 	}
 
 	if (nr == SYS_personality) {
