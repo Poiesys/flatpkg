@@ -118,11 +118,14 @@ jobs:
 
           # The compiler mounts a temporary SDK in a rootless chroot; the
           # shim script's temporary user store leaves the real store and its
-          # worldfile alone.
+          # worldfile alone.  Keep only the SDK files tree for the guards
+          # that invoke scripts/linux-cc.sh during the suite.
           sudo flatpkg remote-add --if-not-exists flathub \
               https://dl.flathub.org/repo/flathub.flatpakrepo || true
+          sdk_root="$HOME/.run/flatpkg-sdk"
+          rm -rf "$sdk_root"
           sudo -u "$(id -un)" -g flatpkg env PATH="$PATH" \
-              sh scripts/shim-sdk.sh
+              SHIM_SDK_KEEP_ROOT="$sdk_root" sh scripts/shim-sdk.sh
           sudo make install-shims
 
           # The sanctioned app for sandbox-launch.sh and spawn-signal-scope.sh.
@@ -164,6 +167,7 @@ jobs:
           sudo -u "$(id -un)" env HOME="$HOME" PATH="$PATH" KEEP_LOGS=1 \
               XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
               DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" \
+              SDK_ROOT="$sdk_root" \
               FLATPKG_STRICT_SKIPS=1 FLATPKG_SANDBOX_LAUNCH=1 \
               sh tests/run-suite.sh --skip-graphical $guards || rc=$?
           if [ "$rc" -ne 0 ]; then

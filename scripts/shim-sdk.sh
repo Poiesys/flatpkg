@@ -3,6 +3,8 @@
 # run a command (default: `make shims`) with SDK_ROOT pointing at that store.
 # The store and its private daemon are removed when the command exits, so
 # building the Linux shims never writes the real user or system store.
+# SHIM_SDK_KEEP_ROOT=DIR moves only the SDK's files/ tree out to DIR first;
+# CI uses that to keep the compiler for the test suite after the store is gone.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -86,6 +88,20 @@ sdk_root=$store/runtime/$SDK/x86_64/$sdk_branch/active
 	echo "$0: the temporary SDK was not deployed at $sdk_root" >&2
 	exit 1
 }
+keep_root=${SHIM_SDK_KEEP_ROOT:-}
+if [ -n "$keep_root" ]; then
+	case $keep_root in
+	/*) ;;
+	*)
+		echo "$0: SHIM_SDK_KEEP_ROOT must be an absolute path" >&2
+		exit 2
+		;;
+	esac
+	rm -rf "$keep_root"
+	mkdir -p "$(dirname "$keep_root")"
+	mv "$sdk_root/files" "$keep_root"
+	sdk_root=$keep_root
+fi
 SDK_ROOT=$sdk_root
 export SDK_ROOT
 "$@"
